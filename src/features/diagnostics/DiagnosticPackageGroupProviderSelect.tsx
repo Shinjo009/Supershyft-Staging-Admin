@@ -85,6 +85,14 @@ export function DiagnosticPackageGroupProviderSelect({
     onChange(packageId ?? null);
   };
 
+  const productOptionLabel = (row: DiagnosticPackageGroupListItem) => {
+    const base = catalogProductOptionLabel(row);
+    if (row.created_by_user_id != null) {
+      return `${base} (Custom)`;
+    }
+    return base;
+  };
+
   const layoutClass =
     layout === "row" ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "space-y-3";
   // `contents` lets package + provider cells join a parent CSS grid row.
@@ -111,7 +119,7 @@ export function DiagnosticPackageGroupProviderSelect({
           <option value="">{emptyGroupLabel}</option>
           {filteredGroups.map((row) => (
             <option key={groupRowKey(row)} value={groupRowKey(row)}>
-              {catalogProductOptionLabel(row)}
+              {productOptionLabel(row)}
             </option>
           ))}
         </select>

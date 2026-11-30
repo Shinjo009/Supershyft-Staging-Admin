@@ -2957,6 +2957,14 @@ export const engagementsApi = {
     api.get<{ data: Engagement }>(`/engagements/${id}`),
   getByCode: (code: string) =>
     api.get<{ data: Engagement }>(`/engagements/by-code/${encodeURIComponent(code)}`),
+  customPackageOptions: (engagementId: number) =>
+    api.get<{
+      data: {
+        eligible: boolean;
+        groups: DiagnosticPackageGroupListItem[];
+        diagnostic_packages: DiagnosticPackageBootstrapOption[];
+      };
+    }>(`/engagements/${engagementId}/custom-package-options`),
   progressReport: (engagementId: number) =>
     api.get<{ data: EngagementProgressReport }>(
       `/engagements/${engagementId}/progress-report`
@@ -4728,6 +4736,7 @@ export interface DiagnosticPackageBootstrapOption {
   diagnostic_provider?: string | null;
   external_package_code?: string | null;
   complementary_consultation?: Record<string, boolean> | null;
+  created_by_user_id?: number | null;
 }
 
 export interface DiagnosticPackageDetail {

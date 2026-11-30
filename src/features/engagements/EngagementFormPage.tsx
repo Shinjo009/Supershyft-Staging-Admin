@@ -28,7 +28,10 @@ import {
   type NotificationServiceItem,
   type OrganizationListItem,
 } from "../../lib/api";
-import { loadEngagementDiagnosticGroups } from "../diagnostics/diagnosticPackageGroupPicker";
+import {
+  loadEngagementDiagnosticGroups,
+  mergeGroupRows,
+} from "../diagnostics/diagnosticPackageGroupPicker";
 import { scrollElementIntoView } from "../../shared/hooks/useFormDirtyGuard";
 
 const STEP_KEYS: EngagementFormStepKey[] = [
@@ -134,6 +137,29 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
       }
       const engRes = await engagementsApi.getByCode(code);
       const detail = engRes.data.data;
+      let mergedGroups = groups;
+      let mergedDiag = bootstrap.diagnostic_packages ?? [];
+      if (detail.organization_id == null) {
+        try {
+          const customRes = await engagementsApi.customPackageOptions(detail.engagement_id);
+          const opts = customRes.data.data;
+          if (opts.eligible) {
+            mergedGroups = mergeGroupRows([
+              ...groups,
+              ...(opts.groups ?? []),
+            ]);
+            const byId = new Map(mergedDiag.map((p) => [p.diagnostic_package_id, p]));
+            for (const row of opts.diagnostic_packages ?? []) {
+              byId.set(row.diagnostic_package_id, row);
+            }
+            mergedDiag = [...byId.values()];
+          }
+        } catch {
+          // Keep public/camp packages only when custom options are unavailable.
+        }
+      }
+      setDiagnosticPackageGroups(mergedGroups);
+      setDiagnosticPackages(mergedDiag);
       setEngagement(detail);
       setFormData(engagementToFormData(detail));
     } catch (err) {
