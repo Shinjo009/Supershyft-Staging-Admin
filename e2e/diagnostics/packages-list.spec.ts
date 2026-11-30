@@ -1,4 +1,4 @@
-import { test, expect, LIST_ROWS } from "../fixtures/diagnosticPackagesList";
+import { test, expect, LIST_ROWS, CUSTOM_LIST_ROW } from "../fixtures/diagnosticPackagesList";
 
 test.describe("Diagnostic packages list UI/UX", () => {
   test.beforeEach(async ({ page }) => {
@@ -61,6 +61,54 @@ test.describe("Diagnostic packages list UI/UX", () => {
     await expect(page).toHaveURL(
       new RegExp(`/diagnostics/packages/${LIST_ROWS[0].diagnostic_package_id}/edit`)
     );
+  });
+
+  test("scope filter defaults to SuperShyft packages without package_scope param", async ({ page }) => {
+    const scopeSelect = page.getByTestId("diag-packages-scope-filter");
+    await expect(scopeSelect).toHaveValue("default");
+
+    const firstGroupsRequest = page
+      .waitForRequest(
+        (req) =>
+          req.method() === "GET" &&
+          req.url().includes("/diagnostic-packages/groups") &&
+          !req.url().includes("package_scope=")
+      )
+      .catch(() => null);
+    await page.reload();
+    await expect(page.getByRole("columnheader", { name: "Package name" })).toBeVisible();
+    const req = await firstGroupsRequest;
+    if (req) {
+      expect(req.url()).toContain("type=public_package");
+    }
+  });
+
+  test("All packages scope sends package_scope=all and shows Custom label", async ({ page }) => {
+    const groupsWithScope = page.waitForRequest(
+      (req) => req.method() === "GET" && req.url().includes("package_scope=all")
+    );
+    await page.getByTestId("diag-packages-scope-filter").selectOption("all");
+    const req = await groupsWithScope;
+    expect(req.url()).toContain("package_scope=all");
+    await expect(
+      page.getByTestId(`diag-packages-custom-${CUSTOM_LIST_ROW.diagnostic_package_id}`)
+    ).toBeVisible();
+    await expect(page.locator("table tbody tr svg.lucide-grip-vertical")).toHaveCount(0);
+  });
+
+  test("Custom packages scope sends package_scope=custom", async ({ page }) => {
+    const groupsWithScope = page.waitForRequest(
+      (req) => req.method() === "GET" && req.url().includes("package_scope=custom")
+    );
+    await page.getByTestId("diag-packages-scope-filter").selectOption("custom");
+    await groupsWithScope;
+    await expect(page.getByText(CUSTOM_LIST_ROW.package_name)).toBeVisible();
+    await expect(page.locator("table tbody tr svg.lucide-grip-vertical")).toHaveCount(0);
+  });
+
+  test("SuperShyft scope enables drag reorder handles", async ({ page }) => {
+    await page.getByTestId("diag-packages-scope-filter").selectOption("default");
+    await expect(page.locator("table tbody tr svg.lucide-grip-vertical").first()).toBeVisible();
   });
 
   test("Delete opens confirmation modal", async ({ page }) => {

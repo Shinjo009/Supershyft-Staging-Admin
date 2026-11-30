@@ -4671,6 +4671,7 @@ export interface PackageFilterChip {
 }
 
 export type DiagnosticPackageListType = "public_package" | "custom_package";
+export type DiagnosticPackageScope = "default" | "all" | "custom";
 export type DiagnosticFilterChipFor = "public_package" | "custom_package";
 
 export interface DiagnosticPackagePeer {
@@ -4812,6 +4813,7 @@ export const diagnosticPackagesApi = {
     tag?: string;
     filter_chip?: string;
     type?: DiagnosticPackageListType;
+    package_scope?: DiagnosticPackageScope;
     include_inactive?: boolean;
     package_for?: string;
     page?: number;
@@ -4829,6 +4831,7 @@ export const diagnosticPackagesApi = {
     tag?: string;
     filter_chip?: string;
     type?: DiagnosticPackageListType;
+    package_scope?: DiagnosticPackageScope;
     include_inactive?: boolean;
     package_for?: string;
     page?: number;

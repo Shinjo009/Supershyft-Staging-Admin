@@ -9,6 +9,7 @@ import {
   diagnosticPackagesApi,
   getApiError,
   type DiagnosticPackageGroupListItem,
+  type DiagnosticPackageScope,
   type DiagnosticWarning,
 } from "../../lib/api";
 import { DiagnosticsCatalogShell } from "./DiagnosticsCatalogShell";
@@ -70,6 +71,7 @@ export function DiagnosticPackages() {
   const [providerFilter, setProviderFilter] = useState("");
   const [genderFilter, setGenderFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [scopeFilter, setScopeFilter] = useState<DiagnosticPackageScope>("default");
   const [tagOptions, setTagOptions] = useState<string[]>([]);
 
   const [allGroupRows, setAllGroupRows] = useState<DiagnosticPackageGroupListItem[]>([]);
@@ -77,18 +79,22 @@ export function DiagnosticPackages() {
   const [pendingDeleteRow, setPendingDeleteRow] = useState<DiagnosticPackageGroupListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const listFilters = useMemo(
-    () => ({
+  const listFilters = useMemo(() => {
+    const base = {
       include_inactive: true as const,
-      type: "public_package" as const,
       search: debouncedSearch || undefined,
       tag: tagFilter || undefined,
       diagnostic_provider: providerFilter || undefined,
       gender: genderFilter || undefined,
       status: statusFilter || undefined,
-    }),
-    [debouncedSearch, tagFilter, providerFilter, genderFilter, statusFilter]
-  );
+    };
+    if (scopeFilter === "default") {
+      return { ...base, type: "public_package" as const };
+    }
+    return { ...base, package_scope: scopeFilter };
+  }, [debouncedSearch, tagFilter, providerFilter, genderFilter, statusFilter, scopeFilter]);
+
+  const reorderEnabled = scopeFilter === "default";
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
@@ -137,7 +143,7 @@ export function DiagnosticPackages() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, tagFilter, providerFilter, genderFilter, statusFilter]);
+  }, [debouncedSearch, tagFilter, providerFilter, genderFilter, statusFilter, scopeFilter]);
 
   const openView = (row: DiagnosticPackageGroupListItem) => {
     navigate(`/diagnostics/packages/${row.diagnostic_package_id}`);
@@ -236,6 +242,15 @@ export function DiagnosticPackages() {
                 {labCount} labs
               </span>
             ) : null}
+            {scopeFilter !== "default" && row.created_by_user_id != null ? (
+              <span
+                className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700"
+                title={`Custom package (user ${row.created_by_user_id})`}
+                data-testid={`diag-packages-custom-${row.diagnostic_package_id}`}
+              >
+                Custom
+              </span>
+            ) : null}
             {row.has_unmapped_tests || (row.warnings?.length ?? 0) > 0 ? (
               <span
                 title={packageWarningTooltip(row.warnings, !!row.has_unmapped_tests)}
@@ -321,6 +336,20 @@ export function DiagnosticPackages() {
             </div>
             <div className="flex flex-wrap gap-2">
               <select
+                value={scopeFilter}
+                onChange={(e) => {
+                  setScopeFilter(e.target.value as DiagnosticPackageScope);
+                  setPage(1);
+                }}
+                className="px-3 py-2 border border-zinc-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-zinc-900"
+                data-testid="diag-packages-scope-filter"
+                aria-label="Package scope"
+              >
+                <option value="default">SuperShyft packages</option>
+                <option value="all">All packages</option>
+                <option value="custom">Custom packages</option>
+              </select>
+              <select
                 value={tagFilter}
                 onChange={(e) => {
                   setTagFilter(e.target.value);
@@ -380,7 +409,7 @@ export function DiagnosticPackages() {
             </div>
           </div>
 
-          {mayEditDiagnostics && total > 0 ? (
+          {mayEditDiagnostics && reorderEnabled && total > 0 ? (
             <p className="mb-3 text-xs text-zinc-500">
               Drag rows to reorder the website catalog
               {total > REORDER_FETCH_LIMIT
@@ -404,7 +433,7 @@ export function DiagnosticPackages() {
                 onView={openView}
                 onEdit={openEdit}
                 onDelete={requestDeletePackage}
-                onReorder={mayEditDiagnostics ? handleReorder : undefined}
+                onReorder={mayEditDiagnostics && reorderEnabled ? handleReorder : undefined}
                 mutationTaskKey="packages"
                 actionsLayout="inline"
                 actionsIconOnly

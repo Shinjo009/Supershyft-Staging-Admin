@@ -58,6 +58,32 @@ export const LIST_ROWS = [
   },
 ];
 
+export const CUSTOM_LIST_ROW = {
+  diagnostic_package_id: 401,
+  package_name: "User Custom Panel",
+  diagnostic_provider: "healthians",
+  no_of_tests: 12,
+  price: 799,
+  original_price: 999,
+  discount_percent: 20,
+  gender_suitability: "both",
+  package_for: "public" as const,
+  collection_type: "home_collection",
+  package_group_id: 801,
+  package_group: { healthians: 401 },
+  has_unmapped_tests: false,
+  warnings: [],
+  tags: [],
+  filter_chips: [],
+  created_by_user_id: 88001,
+};
+
+function rowsForScope(scope: string | null) {
+  if (scope === "custom") return [CUSTOM_LIST_ROW];
+  if (scope === "all") return [...LIST_ROWS, CUSTOM_LIST_ROW];
+  return LIST_ROWS;
+}
+
 async function fulfillJson(route: Route, data: unknown, meta: Record<string, unknown> = {}) {
   await route.fulfill({
     status: 200,
@@ -89,10 +115,13 @@ export async function mockDiagnosticPackagesListApis(page: Page) {
     }
 
     if (method === "GET" && url.includes("/diagnostic-packages/groups")) {
-      await fulfillJson(route, LIST_ROWS, {
-        page: 1,
-        limit: 10,
-        total: LIST_ROWS.length,
+      const parsed = new URL(url);
+      const scope = parsed.searchParams.get("package_scope");
+      const data = rowsForScope(scope);
+      await fulfillJson(route, data, {
+        page: Number(parsed.searchParams.get("page") || 1),
+        limit: Number(parsed.searchParams.get("limit") || 10),
+        total: data.length,
         filter_options: { tags: ["Bio Age", "Vitamins"] },
       });
       return;
