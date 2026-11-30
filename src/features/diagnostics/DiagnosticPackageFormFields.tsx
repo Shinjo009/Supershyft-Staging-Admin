@@ -13,9 +13,11 @@ import {
   diagnosticProviderDisplayLabel,
   isOrangeHealthProvider,
 } from "./providerParameterKeys";
+import { UserSearchPicker } from "../../shared/ui/UserSearchPicker";
 import { toNumberOrNull, type PackageFormState } from "./diagnosticPackageFormData";
 
 type Props = {
+  mode: "add" | "edit";
   form: PackageFormState;
   setForm: React.Dispatch<React.SetStateAction<PackageFormState>>;
   expertTypes: ExpertTypeItem[];
@@ -76,6 +78,7 @@ function FormSection({
 }
 
 export function DiagnosticPackageFormFields({
+  mode,
   form,
   setForm,
   expertTypes,
@@ -327,6 +330,53 @@ export function DiagnosticPackageFormFields({
 
   return (
     <div className="space-y-5" data-testid="diag-package-form-fields">
+      {mode === "add" ? (
+        <section
+          className="bg-white border border-zinc-200 rounded-xl px-4 sm:px-5 py-4 space-y-3"
+          data-testid="diag-package-form-package-type"
+        >
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900">Package type</h2>
+            <p className="text-xs text-zinc-500 mt-0.5">SuperShyft (public) or custom for a user</p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <label className="inline-flex items-center gap-2 text-sm text-zinc-800 cursor-pointer">
+              <input
+                type="radio"
+                name="packageKind"
+                checked={form.packageKind === "supershyft"}
+                onChange={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    packageKind: "supershyft",
+                    ownerUserId: 0,
+                  }))
+                }
+                className="text-zinc-900 focus:ring-zinc-900"
+              />
+              SuperShyft package
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm text-zinc-800 cursor-pointer">
+              <input
+                type="radio"
+                name="packageKind"
+                checked={form.packageKind === "custom_for_user"}
+                onChange={() => setForm((prev) => ({ ...prev, packageKind: "custom_for_user" }))}
+                className="text-zinc-900 focus:ring-zinc-900"
+              />
+              Custom package for a user
+            </label>
+          </div>
+          {form.packageKind === "custom_for_user" ? (
+            <UserSearchPicker
+              value={form.ownerUserId}
+              onChange={(userId) => setForm((prev) => ({ ...prev, ownerUserId: userId }))}
+              label="Package owner"
+              required
+            />
+          ) : null}
+        </section>
+      ) : null}
       <FormSection
         sectionKey="basic"
         title="Basic Information"

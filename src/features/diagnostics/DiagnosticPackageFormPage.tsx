@@ -234,7 +234,7 @@ export function DiagnosticPackageFormPage({ mode }: { mode: FormPageMode }) {
   };
 
   const handleSubmit = async () => {
-    const validation = validatePackageForm(form);
+    const validation = validatePackageForm(form, mode);
     if (validation) {
       setFormError(validation);
       scrollElementIntoView(formErrorRef.current);
@@ -344,6 +344,7 @@ export function DiagnosticPackageFormPage({ mode }: { mode: FormPageMode }) {
           </div>
         ) : null}
         <DiagnosticPackageFormFields
+          mode={mode}
           form={form}
           setForm={(value) => {
             setFormDirty(true);

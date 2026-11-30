@@ -6,6 +6,8 @@ import type {
 
 export type PackageLinkMode = "own" | "linked";
 
+export type PackageKind = "supershyft" | "custom_for_user";
+
 export type CatalogGroupRosterMember = {
   diagnostic_package_id: number;
   diagnostic_provider?: string | null;
@@ -15,6 +17,8 @@ export type CatalogGroupRosterMember = {
 };
 
 export type PackageFormState = DiagnosticPackageCreate & {
+  packageKind: PackageKind;
+  ownerUserId: number;
   linkMode: PackageLinkMode;
   same_as_package_id: number | null;
   /** Set on edit load when package had group peers (for unlink confirm). */
@@ -38,6 +42,8 @@ export const EMPTY_PACKAGE_FORM: PackageFormState = {
   health_areas_covered: "",
   about_text: "",
   bookings_count: null,
+  packageKind: "supershyft",
+  ownerUserId: 0,
   linkMode: "own",
   same_as_package_id: null,
   initialHadGroupPeers: false,
@@ -110,6 +116,8 @@ export function listItemToForm(row: DiagnosticPackageDetail): PackageFormState {
     health_areas_covered: "",
     about_text: "",
     bookings_count: null,
+    packageKind: "supershyft",
+    ownerUserId: 0,
     linkMode: inGroup ? "linked" : "own",
     same_as_package_id: inGroup
       ? row.same_packages?.[0]?.diagnostic_package_id ?? null
@@ -135,7 +143,7 @@ export function detailToForm(detail: DiagnosticPackageDetail, base: PackageFormS
 }
 
 export function buildPackagePayload(form: PackageFormState): DiagnosticPackageCreate {
-  return {
+  const base: DiagnosticPackageCreate = {
     package_name: form.package_name.trim(),
     package_image: form.package_image?.trim() || null,
     diagnostic_provider: form.diagnostic_provider?.trim() || null,
@@ -153,9 +161,23 @@ export function buildPackagePayload(form: PackageFormState): DiagnosticPackageCr
     about_text: form.about_text?.trim() || null,
     bookings_count: form.bookings_count ?? null,
   };
+  if (form.packageKind === "custom_for_user") {
+    return { ...base, custom: true, owner_user_id: form.ownerUserId };
+  }
+  return base;
 }
 
-export function validatePackageForm(form: PackageFormState): string | null {
+export function validatePackageForm(
+  form: PackageFormState,
+  mode: "add" | "edit" = "add"
+): string | null {
   if (!form.package_name.trim()) return "Package name is required.";
+  if (
+    mode === "add" &&
+    form.packageKind === "custom_for_user" &&
+    (!form.ownerUserId || form.ownerUserId <= 0)
+  ) {
+    return "Select a user for this custom package.";
+  }
   return null;
 }

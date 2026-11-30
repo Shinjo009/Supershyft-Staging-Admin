@@ -705,6 +705,14 @@ export function DiagnosticPackageDetailContent({
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
+                    {detail?.created_by_user_id != null ? (
+                      <p
+                        className="text-xs text-violet-700 mt-1"
+                        data-testid="diag-package-custom-owner"
+                      >
+                        Custom package for user #{detail.created_by_user_id}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

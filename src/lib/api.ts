@@ -4772,6 +4772,8 @@ export interface DiagnosticPackageCreate {
   external_package_code?: string | null;
   /** Public (false) vs custom/owned (true). Non-staff must use true; staff may use either. */
   custom?: boolean;
+  /** Staff only: custom package owned by this user id. */
+  owner_user_id?: number;
   report_duration_hours?: number | null;
   collection_type?: string | null;
   health_areas_covered?: string | null;
