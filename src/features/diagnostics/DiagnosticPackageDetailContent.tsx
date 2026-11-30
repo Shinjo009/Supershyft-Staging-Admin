@@ -53,6 +53,7 @@ import { HealthiansMapModal, type MapModalTest } from "./HealthiansMapModal";
 import {
   diagnosticProviderDisplayLabel,
   isHealthiansProvider,
+  isOrangeHealthProvider,
   isProviderParameterMapped,
   providerParameterKeyForPackage,
 } from "./providerParameterKeys";
@@ -1209,12 +1210,17 @@ export function DiagnosticPackageDetailContent({
               {(() => {
                 const allTests = testGroups.flatMap((g) => g.tests ?? []);
                 const totalTests = allTests.length;
-                if (totalTests === 0) return null;
+                const isHealthians = isHealthiansProvider(detail?.diagnostic_provider);
+                const isOrange = isOrangeHealthProvider(detail?.diagnostic_provider);
+                const hasPackageCode = Boolean((detail?.external_package_code ?? "").trim());
+                const isOrangeCustomNoPackageCode =
+                  isOrange &&
+                  detail?.created_by_user_id != null &&
+                  !hasPackageCode;
+                if (totalTests === 0 && testGroups.length === 0) return null;
                 const mappedTests = allTests.filter((t) =>
                   isProviderParameterMapped(t, detail?.diagnostic_provider)
                 ).length;
-                const isHealthians = isHealthiansProvider(detail?.diagnostic_provider);
-                const hasPackageCode = Boolean((detail?.external_package_code ?? "").trim());
 
                 let summaryMain: ReactNode;
                 if (isHealthians && hasPackageCode) {
@@ -1278,6 +1284,19 @@ export function DiagnosticPackageDetailContent({
                       </span>
                     );
                   }
+                } else if (isOrangeCustomNoPackageCode) {
+                  const totalGroups = testGroups.length;
+                  const mappedGroups = testGroups.filter((g) =>
+                    Boolean((g.external_test_group_code ?? "").trim())
+                  ).length;
+                  summaryMain = (
+                    <span className={mappedGroups < totalGroups ? "text-amber-800" : "text-zinc-600"}>
+                      <span className="font-medium text-zinc-900">{mappedGroups}</span>
+                      <span> out of </span>
+                      <span className="font-medium text-zinc-900">{totalGroups}</span>
+                      <span> test groups have Orange test id</span>
+                    </span>
+                  );
                 } else {
                   summaryMain = (
                     <span>
