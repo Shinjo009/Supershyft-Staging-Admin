@@ -102,6 +102,30 @@ export function hasExternalPackageCode(
   return Boolean((row.external_package_code ?? "").trim());
 }
 
+function normalizeLabProviderKey(providerKey: string): string {
+  const text = (providerKey ?? "").trim().toLowerCase();
+  return text === "healthians" ? "healthians" : text;
+}
+
+/** Providers that can book custom packages without `external_package_code` (test-group resolution on API). */
+const CUSTOM_PACKAGE_BOOKABLE_PROVIDERS = new Set(["orange_health", "healthians"]);
+
+export function isEngagementLabProviderSelectable(
+  packageId: number,
+  providerKey: string,
+  bootstrapById: Map<number, DiagnosticPackageBootstrapOption> | undefined,
+  options?: { isCustomPackage?: boolean }
+): boolean {
+  if (!bootstrapById) return true;
+  const row = bootstrapById.get(packageId);
+  if (!row) return true;
+  if (hasExternalPackageCode(packageId, bootstrapById)) return true;
+  const isCustom =
+    row.created_by_user_id != null || options?.isCustomPackage === true;
+  if (!isCustom) return false;
+  return CUSTOM_PACKAGE_BOOKABLE_PROVIDERS.has(normalizeLabProviderKey(providerKey));
+}
+
 export async function loadEngagementDiagnosticGroups(): Promise<DiagnosticPackageGroupListItem[]> {
   const [campRes, publicRes] = await Promise.all([
     diagnosticPackagesApi.listGroups({ type: "public_package", package_for: "camp" }),

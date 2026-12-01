@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { DiagnosticPackageGroupListItem } from "../../lib/api";
+import type { DiagnosticPackageBootstrapOption } from "../../lib/api";
 import {
   findGroupAndProviderForPackageId,
   groupRowKey,
+  hasExternalPackageCode,
+  isEngagementLabProviderSelectable,
   mergeGroupRows,
   resolvePackageId,
 } from "./diagnosticPackageGroupPicker";
@@ -44,6 +47,62 @@ describe("resolvePackageId", () => {
       package_group: { healthians: 5, orange_health: 9 },
     });
     expect(resolvePackageId(g, "orange_health")).toBe(9);
+  });
+});
+
+describe("isEngagementLabProviderSelectable", () => {
+  const bootstrap = (rows: DiagnosticPackageBootstrapOption[]) =>
+    new Map(rows.map((r) => [r.diagnostic_package_id, r]));
+
+  it("requires external code for public packages", () => {
+    const map = bootstrap([
+      {
+        diagnostic_package_id: 1,
+        package_name: "Public",
+        external_package_code: null,
+        diagnostic_provider: "orange_health",
+        created_by_user_id: null,
+      },
+    ]);
+    expect(hasExternalPackageCode(1, map)).toBe(false);
+    expect(isEngagementLabProviderSelectable(1, "orange_health", map)).toBe(false);
+  });
+
+  it("allows Orange Health custom without package code", () => {
+    const map = bootstrap([
+      {
+        diagnostic_package_id: 2,
+        package_name: "Custom Lipid",
+        external_package_code: null,
+        diagnostic_provider: "orange_health",
+        created_by_user_id: 99,
+      },
+    ]);
+    expect(isEngagementLabProviderSelectable(2, "orange_health", map)).toBe(true);
+  });
+
+  it("allows Healthians custom without package code", () => {
+    const map = bootstrap([
+      {
+        diagnostic_package_id: 3,
+        package_name: "Custom",
+        external_package_code: "",
+        created_by_user_id: 1,
+      },
+    ]);
+    expect(isEngagementLabProviderSelectable(3, "Healthians", map)).toBe(true);
+  });
+
+  it("blocks redcliffe custom without package code", () => {
+    const map = bootstrap([
+      {
+        diagnostic_package_id: 4,
+        package_name: "Custom RC",
+        external_package_code: null,
+        created_by_user_id: 1,
+      },
+    ]);
+    expect(isEngagementLabProviderSelectable(4, "redcliffe", map)).toBe(false);
   });
 });
 

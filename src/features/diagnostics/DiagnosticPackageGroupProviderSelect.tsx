@@ -6,6 +6,7 @@ import {
   findGroupAndProviderForPackageId,
   groupRowKey,
   hasExternalPackageCode,
+  isEngagementLabProviderSelectable,
   providersForGroup,
   resolvePackageId,
   rowForGroupKey,
@@ -136,11 +137,20 @@ export function DiagnosticPackageGroupProviderSelect({
           {providerKeys.map((key) => {
             const packageId = resolvePackageId(selectedRow!, key);
             const selectable =
-              packageId != null && hasExternalPackageCode(packageId, bootstrapById);
+              packageId != null &&
+              isEngagementLabProviderSelectable(packageId, key, bootstrapById, {
+                isCustomPackage: selectedRow?.created_by_user_id != null,
+              });
+            const noPackageCode =
+              packageId != null && !hasExternalPackageCode(packageId, bootstrapById);
             return (
               <option key={key} value={key} disabled={!selectable}>
                 {diagnosticProviderDisplayLabel(key)}
-                {!selectable ? " (no external package code)" : ""}
+                {!selectable
+                  ? " (no external package code)"
+                  : noPackageCode
+                    ? " (via test groups)"
+                    : ""}
               </option>
             );
           })}
