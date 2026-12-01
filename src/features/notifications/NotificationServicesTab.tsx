@@ -208,7 +208,7 @@ export function NotificationServicesTab() {
                 : undefined
             }
             onDelete={handleDelete}
-            canDelete={(row) => row.can_delete}
+            canDelete={(row) => row.can_delete !== false}
             firstColumnClickableView
             mutationCategory="notifications"
             mutationTaskKey="services"
