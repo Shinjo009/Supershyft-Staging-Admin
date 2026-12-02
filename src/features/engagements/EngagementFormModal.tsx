@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { Info } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Info } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import {
   type AssessmentPackage,
@@ -53,6 +53,15 @@ import {
   useMetsightsProGateState,
 } from "./metsightsProGate";
 import { useFormDirtyGuard, confirmDiscardUnsavedChanges, scrollElementIntoView } from "../../shared/hooks/useFormDirtyGuard";
+import { BooleanSwitch } from "../../shared/ui/BooleanSwitch";
+import { EngagementWizardReviewStep } from "./EngagementWizardReviewStep";
+import {
+  CAMP_COLLECTION_HEALTHIANS_ONLY_MESSAGE,
+  diagnosticProviderDisplayName,
+  getOfferingsFieldVisibility,
+  isCampCollectionProviderBlocked,
+  resolveDiagnosticProviders,
+} from "./engagementProviderRules";
 
 const BLOOD_COLLECTION_TYPE_OPTIONS = [
   { value: "", label: "Select mode" },
@@ -71,7 +80,13 @@ const PAYMENT_TYPE_OPTIONS = [
   { value: "paid_by_patient", label: "Paid by patient" },
 ] as const;
 
-export type EngagementFormStepKey = "basics" | "location" | "offerings" | "schedule" | "notifications";
+export type EngagementFormStepKey =
+  | "basics"
+  | "location"
+  | "offerings"
+  | "schedule"
+  | "notifications"
+  | "review";
 
 type StepKey = EngagementFormStepKey;
 
@@ -106,6 +121,7 @@ function buildSteps(
     });
   }
   steps.push({ key: "notifications", label: "Notifications" });
+  steps.push({ key: "review", label: "Review" });
   return steps;
 }
 
@@ -123,7 +139,9 @@ export type EngagementFormWizardProps = {
   notificationServices: NotificationServiceItem[];
   submitting: boolean;
   onClose: () => void;
-  onSubmit: (data: EngagementCreate) => void;
+  onSubmit?: (data: EngagementCreate) => void;
+  /** Review Finish — wizard data already saved per step */
+  onFinish?: () => void;
   onSaveAndContinue?: (
     data: EngagementCreate,
     helpers: { onDeferredSuccess: () => void; step: EngagementFormStepKey },
@@ -149,6 +167,7 @@ export function EngagementFormWizard({
   submitting,
   onClose,
   onSubmit,
+  onFinish,
   onSaveAndContinue,
   enforceMetsightsProGate,
 }: Props) {
@@ -173,10 +192,38 @@ export function EngagementFormWizard({
   const [zoneMessage, setZoneMessage] = useState<string | null>(null);
   const [zoneMessageTone, setZoneMessageTone] = useState<"info" | "success" | "error">("info");
   const [packageMode, setPackageMode] = useState<"single" | "split">("single");
+  const [locationMoreOpen, setLocationMoreOpen] = useState(() =>
+    Boolean(initialData.sub_locality?.trim() || initialData.landmark?.trim())
+  );
+  const [integrationsCardOpen, setIntegrationsCardOpen] = useState(false);
+  const [geocodeIncomplete, setGeocodeIncomplete] = useState(false);
+  const [notificationSummary, setNotificationSummary] = useState<{ on: number; total: number } | null>(
+    null
+  );
 
   const diagnosticBootstrapById = useMemo(
     () => new Map(diagnosticPackages.map((p) => [p.diagnostic_package_id, p])),
     [diagnosticPackages]
+  );
+
+  const resolvedProviders = useMemo(
+    () =>
+      resolveDiagnosticProviders(
+        packageMode,
+        {
+          single: formData.diagnostic_package_id,
+          male: formData.diagnostic_package_id_male,
+          female: formData.diagnostic_package_id_female,
+        },
+        diagnosticBootstrapById
+      ),
+    [
+      packageMode,
+      formData.diagnostic_package_id,
+      formData.diagnostic_package_id_male,
+      formData.diagnostic_package_id_female,
+      diagnosticBootstrapById,
+    ]
   );
 
   const [engagementTypes, setEngagementTypes] = useState<EngagementTypeItem[]>([]);
@@ -272,20 +319,20 @@ export function EngagementFormWizard({
 
       const pkg = diagnosticPackages.find((p) => p.diagnostic_package_id === pkgId);
       if (!pkg || (pkg.diagnostic_provider || "").toLowerCase() !== "healthians") {
-        setZoneMessage("Zone auto-fill applies only to Healthians diagnostic packages.");
-        setZoneMessageTone("info");
+        setZoneMessage(null);
+        setFormData((prev) => ({ ...prev, healthians_zone_id: undefined }));
         return;
       }
 
       if (lat == null || lng == null) {
-        setZoneMessage("Set location coordinates in the Location step to auto-fill zone ID.");
+        setZoneMessage("Add address and pincode in Location to check availability");
         setZoneMessageTone("info");
         return;
       }
 
       const normalizedPincode = (pincode ?? "").trim();
       if (!normalizedPincode) {
-        setZoneMessage("Set pincode in the Location step to auto-fill zone ID.");
+        setZoneMessage("Add address and pincode in Location to check availability");
         setZoneMessageTone("info");
         return;
       }
@@ -302,10 +349,10 @@ export function EngagementFormWizard({
         const result = res.data.data;
         if (result.serviceable && result.zone_id) {
           setFormData((prev) => ({ ...prev, healthians_zone_id: String(result.zone_id) }));
-          setZoneMessage(result.message || "Zone ID auto-filled from Healthians.");
+          setZoneMessage("Serviceable in this area");
           setZoneMessageTone("success");
         } else {
-          setZoneMessage(result.message || "Location is not serviceable.");
+          setZoneMessage(result.message || "Not serviceable in this area");
           setZoneMessageTone("error");
         }
       } catch (err) {
@@ -337,6 +384,8 @@ export function EngagementFormWizard({
   }, [open]);
 
   const applySuggestion = (suggestion: GeocodeSuggestion) => {
+    const missingCoords = suggestion.latitude == null || suggestion.longitude == null;
+    setGeocodeIncomplete(missingCoords);
     setFormData((prev) => {
       const next = {
         ...prev,
@@ -385,30 +434,63 @@ export function EngagementFormWizard({
     ) => {
       const nextId = packageId != null && packageId > 0 ? packageId : undefined;
       setFormData((prev) => {
-        if (target === "single") {
+        const base =
+          target === "single"
+            ? {
+                ...prev,
+                diagnostic_package_id: nextId,
+                diagnostic_package_id_male: undefined,
+                diagnostic_package_id_female: undefined,
+              }
+            : target === "male"
+              ? {
+                  ...prev,
+                  diagnostic_package_id: undefined,
+                  diagnostic_package_id_male: nextId,
+                }
+              : {
+                  ...prev,
+                  diagnostic_package_id: undefined,
+                  diagnostic_package_id_female: nextId,
+                };
+        const modeAfter = target === "single" ? "single" : "split";
+        const resolved = resolveDiagnosticProviders(
+          modeAfter,
+          {
+            single: base.diagnostic_package_id,
+            male: base.diagnostic_package_id_male,
+            female: base.diagnostic_package_id_female,
+          },
+          diagnosticBootstrapById
+        );
+        if (
+          !resolved.campCollectionAllowed &&
+          base.blood_collection_type === "camp_collection"
+        ) {
+          setStepError(CAMP_COLLECTION_HEALTHIANS_ONLY_MESSAGE);
+        } else {
+          setStepError(null);
+        }
+        const typeMatch = engagementTypes.find((t) => t.id === base.engagement_type);
+        const kindCode = (typeMatch?.code as EngagementKind | undefined) ?? null;
+        const visibility = getOfferingsFieldVisibility(
+          getTypeConfig(kindCode).needsBloodCollection,
+          base.blood_collection_type,
+          resolved.primary
+        );
+        if (visibility.clearHealthiansFields) {
+          setZoneMessage(null);
           return {
-            ...prev,
-            diagnostic_package_id: nextId,
-            diagnostic_package_id_male: undefined,
-            diagnostic_package_id_female: undefined,
+            ...base,
+            healthians_zone_id: undefined,
+            external_camp_id: undefined,
           };
         }
-        if (target === "male") {
-          return {
-            ...prev,
-            diagnostic_package_id: undefined,
-            diagnostic_package_id_male: nextId,
-          };
+        if (target !== "female" && nextId) {
+          void checkZoneId(nextId, base.latitude, base.longitude, base.pincode);
         }
-        return {
-          ...prev,
-          diagnostic_package_id: undefined,
-          diagnostic_package_id_female: nextId,
-        };
+        return base;
       });
-      if (target !== "female") {
-        void checkZoneId(nextId, formData.latitude, formData.longitude, formData.pincode);
-      }
       if (nextId) {
         applyDiagPkgConsultationDefaults(nextId);
       }
@@ -416,9 +498,8 @@ export function EngagementFormWizard({
     [
       applyDiagPkgConsultationDefaults,
       checkZoneId,
-      formData.latitude,
-      formData.longitude,
-      formData.pincode,
+      diagnosticBootstrapById,
+      engagementTypes,
     ]
   );
 
@@ -443,6 +524,16 @@ export function EngagementFormWizard({
   const typeConfig = useMemo(
     () => getTypeConfig(selectedTypeCode),
     [selectedTypeCode]
+  );
+
+  const offeringsVisibility = useMemo(
+    () =>
+      getOfferingsFieldVisibility(
+        typeConfig.needsBloodCollection,
+        formData.blood_collection_type,
+        resolvedProviders.primary
+      ),
+    [typeConfig.needsBloodCollection, formData.blood_collection_type, resolvedProviders.primary]
   );
 
   const metsightsProPackageId = useMemo(() => {
@@ -770,9 +861,36 @@ export function EngagementFormWizard({
       return false;
     }
 
+    if (isCampCollectionProviderBlocked(formData.blood_collection_type, resolvedProviders)) {
+      setStepError(CAMP_COLLECTION_HEALTHIANS_ONLY_MESSAGE);
+      return false;
+    }
+
     setStepError(null);
     return true;
   };
+
+  const reviewBlockingErrors = useMemo(() => {
+    const errors: string[] = [];
+    if (isCampCollectionProviderBlocked(formData.blood_collection_type, resolvedProviders)) {
+      errors.push(CAMP_COLLECTION_HEALTHIANS_ONLY_MESSAGE);
+    }
+    const missingOrg = mode === "add" && !(formData.organization_id && formData.organization_id > 0);
+    const missingDates = !formData.start_date || !formData.end_date;
+    const missingType = !selectedTypeId;
+    if (missingOrg || missingDates || missingType) {
+      errors.push("Complete required fields on Type & basics.");
+    }
+    return errors;
+  }, [
+    formData.blood_collection_type,
+    formData.organization_id,
+    formData.start_date,
+    formData.end_date,
+    mode,
+    resolvedProviders,
+    selectedTypeId,
+  ]);
 
   const validateCurrentStep = () => {
     const ok =
@@ -806,6 +924,15 @@ export function EngagementFormWizard({
       );
     }
   };
+
+  const handleNotificationSetupLoaded = useCallback((setup: import("../../lib/api").EngagementNotificationSetup) => {
+    const on = setup.events.filter((ev) => {
+      const hasEngagement = ev.engagement_bindings.length > 0;
+      const hasGlobal = ev.global_bindings.length > 0;
+      return hasEngagement || hasGlobal;
+    }).length;
+    setNotificationSummary({ on, total: setup.events.length });
+  }, []);
 
   const notificationProfileParams = useMemo(() => {
     if (!selectedTypeCode) return null;
@@ -875,8 +1002,6 @@ export function EngagementFormWizard({
     }
 
     const kind = selectedTypeCode;
-    const showCamp =
-      typeConfig.needsBloodCollection && formData.blood_collection_type === "camp_collection";
     const prunedSlotDetail = slotDetailForSubmit(
       pruneSlotDetailForType(
         slotDetail,
@@ -913,13 +1038,19 @@ export function EngagementFormWizard({
       consultation_mode: typeConfig.needsConsultation
         ? formData.consultation_mode || null
         : null,
-      external_camp_id: showCamp ? formData.external_camp_id ?? null : null,
-      healthians_zone_id: typeConfig.needsHealthiansZone
-        ? formData.healthians_zone_id ?? null
+      external_camp_id: offeringsVisibility.showHealthiansCampId
+        ? formData.external_camp_id ?? null
         : null,
-      slot_duration: typeConfig.needsSlotDuration
+      healthians_zone_id: offeringsVisibility.clearHealthiansFields
+        ? null
+        : offeringsVisibility.showHealthiansZoneStatus
+          ? formData.healthians_zone_id ?? null
+          : null,
+      slot_duration: offeringsVisibility.showSlotDuration
         ? formData.slot_duration
-        : formData.slot_duration || 60,
+        : formData.slot_duration > 0
+          ? formData.slot_duration
+          : 60,
       metsights_engagement_id: typeConfig.needsMetsights
         ? formData.metsights_engagement_id ?? null
         : null,
@@ -946,7 +1077,7 @@ export function EngagementFormWizard({
 
   const handleFinalSubmit = () => {
     if (!validateForFinalSubmit()) return;
-    onSubmit(buildWizardPayload({ forStep: "notifications" }));
+    onSubmit?.(buildWizardPayload({ forStep: "notifications" }));
   };
 
   const scheduleHasData = useMemo(() => {
@@ -975,6 +1106,19 @@ export function EngagementFormWizard({
     }
 
     if (isLastStep) {
+      if (currentStepKey === "review") {
+        if (reviewBlockingErrors.length > 0) {
+          setStepError(reviewBlockingErrors.join(" "));
+          scrollElementIntoView(stepErrorRef.current);
+          return;
+        }
+        setStepError(null);
+        onFinish?.();
+        if (!onFinish && onSubmit) {
+          onSubmit(buildWizardPayload({ forStep: "notifications" }));
+        }
+        return;
+      }
       handleFinalSubmit();
       return;
     }
@@ -1000,14 +1144,6 @@ export function EngagementFormWizard({
     onClose();
   };
 
-  const submitLabel = (() => {
-    if (submitting) return "Saving...";
-    if (mode === "edit") return "Update";
-    const today = new Date().toISOString().slice(0, 10);
-    if (formData.start_date && formData.start_date > today) return "Schedule";
-    return "Start";
-  })();
-
   const typeHint = getTypeHint(selectedTypeCode);
   const showOfferingsEmpty = selectedTypeCode && !hasOfferingsFields(selectedTypeCode);
 
@@ -1021,7 +1157,8 @@ export function EngagementFormWizard({
     ) {
       return "Skip";
     }
-    return isLastStep ? submitLabel : "Save and Next";
+    if (currentStepKey === "review") return "Finish";
+    return "Save and continue";
   })();
 
   if (variant === "modal" && !open) return null;
@@ -1062,7 +1199,7 @@ export function EngagementFormWizard({
                         : "bg-zinc-100 text-zinc-400 cursor-default"
                   }`}
                 >
-                  {index + 1}
+                  {done ? <Check className="w-3.5 h-3.5" aria-hidden /> : index + 1}
                 </button>
                 <span
                   title={item.label}
@@ -1130,6 +1267,7 @@ export function EngagementFormWizard({
                 value={formData.engagement_code ?? ""}
                 onChange={(e) => setFormData({ ...formData, engagement_code: e.target.value })}
                 className={inputClass}
+                placeholder="Auto-generated if left empty"
               />
             </div>
             <div>
@@ -1189,24 +1327,11 @@ export function EngagementFormWizard({
                 inputClassName={inputClass}
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Sub locality</label>
-              <input
-                type="text"
-                value={formData.sub_locality ?? ""}
-                onChange={(e) => setFormData({ ...formData, sub_locality: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Landmark</label>
-              <input
-                type="text"
-                value={formData.landmark ?? ""}
-                onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
-                className={inputClass}
-              />
-            </div>
+            {geocodeIncomplete ? (
+              <p className="md:col-span-2 text-xs text-amber-700" data-testid="location-geocode-hint">
+                We could not find the exact map location. Pick an address from the suggestions.
+              </p>
+            ) : null}
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1">City</label>
               <input
@@ -1243,41 +1368,51 @@ export function EngagementFormWizard({
                 className={inputClass}
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Latitude</label>
-              <input
-                type="number"
-                step="any"
-                value={formData.latitude ?? ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    latitude: e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Longitude</label>
-              <input
-                type="number"
-                step="any"
-                value={formData.longitude ?? ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    longitude: e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
-                className={inputClass}
-              />
+            <div className="md:col-span-2">
+              <button
+                type="button"
+                onClick={() => setLocationMoreOpen((v) => !v)}
+                className="flex items-center gap-2 text-sm font-medium text-zinc-800"
+                data-testid="location-more-address-toggle"
+              >
+                {locationMoreOpen ? (
+                  <ChevronDown className="w-4 h-4" aria-hidden />
+                ) : (
+                  <ChevronRight className="w-4 h-4" aria-hidden />
+                )}
+                More address details
+              </button>
+              {locationMoreOpen ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">Sub locality</label>
+                    <input
+                      type="text"
+                      value={formData.sub_locality ?? ""}
+                      onChange={(e) => setFormData({ ...formData, sub_locality: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">Landmark</label>
+                    <input
+                      type="text"
+                      value={formData.landmark ?? ""}
+                      onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         )}
 
         {currentStepKey === "offerings" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-4">
+            <div className="rounded-xl border border-zinc-200 p-4 space-y-4">
+              <h3 className="text-sm font-semibold text-zinc-900">Tests &amp; packages</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {showOfferingsEmpty && (
               <p className="md:col-span-2 text-sm text-zinc-500">
                 No type-specific offerings for this engagement type.
@@ -1524,6 +1659,119 @@ export function EngagementFormWizard({
               </div>
             )}
 
+            {typeConfig.needsConsultation && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
+                  Consultation mode *
+                </label>
+                <select
+                  value={formData.consultation_mode ?? ""}
+                  onChange={(e) => handleConsultationModeChange(e.target.value || undefined)}
+                  className={inputClass}
+                >
+                  {CONSULTATION_MODE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Offline uses on-site consultation cabins. Online uses each expert&apos;s calendar.
+                </p>
+              </div>
+            )}
+
+            {typeConfig.needsBloodCollection && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
+                  Blood collection mode *
+                </label>
+                <select
+                  value={formData.blood_collection_type ?? ""}
+                  onChange={(e) => handleBloodModeChange(e.target.value || undefined)}
+                  className={inputClass}
+                  data-testid="blood-collection-mode"
+                >
+                  {BLOOD_COLLECTION_TYPE_OPTIONS.map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      disabled={
+                        opt.value === "camp_collection" && !resolvedProviders.campCollectionAllowed
+                      }
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-zinc-500 mt-1">
+                  {formData.blood_collection_type === "camp_collection"
+                    ? "Camp collection uses on-site cabins (Healthians only)."
+                    : `Home collection is handled by ${diagnosticProviderDisplayName(
+                        resolvedProviders.primary
+                      )} per participant.`}
+                </p>
+                {resolvedProviders.providersDiffer ? (
+                  <p className="text-xs text-amber-700 mt-1">
+                    Male and female packages use different providers. Camp collection requires both to
+                    be Healthians.
+                  </p>
+                ) : null}
+                {isCampCollectionProviderBlocked(formData.blood_collection_type, resolvedProviders) ? (
+                  <p className="text-xs text-red-600 mt-1" data-testid="camp-provider-error">
+                    {CAMP_COLLECTION_HEALTHIANS_ONLY_MESSAGE}
+                  </p>
+                ) : null}
+              </div>
+            )}
+
+            {offeringsVisibility.showHealthiansCampId ? (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-zinc-700 mb-1">Healthians Camp ID</label>
+                <input
+                  type="number"
+                  value={formData.external_camp_id ?? ""}
+                  onChange={(e) =>
+                    setFormData({ ...formData, external_camp_id: toNumberOrNull(e.target.value) })
+                  }
+                  className={inputClass}
+                  placeholder="Optional for B2C engagements"
+                  data-testid="healthians-camp-id"
+                />
+              </div>
+            ) : null}
+
+            {offeringsVisibility.showHealthiansZoneStatus ? (
+              <div className="md:col-span-2" data-testid="healthians-zone-status">
+                <p className="text-sm font-medium text-zinc-700">Area availability</p>
+                {zoneLoading ? (
+                  <p className="text-xs text-zinc-500 mt-1">Checking serviceability…</p>
+                ) : zoneMessage ? (
+                  <p
+                    className={`mt-1 text-xs ${
+                      zoneMessageTone === "success"
+                        ? "text-green-700"
+                        : zoneMessageTone === "error"
+                          ? "text-red-600"
+                          : "text-amber-700"
+                    }`}
+                  >
+                    {zoneMessage}
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-700 mt-1">
+                    Add address and pincode in Location to check availability
+                  </p>
+                )}
+              </div>
+            ) : null}
+
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 p-4 space-y-4">
+              <h3 className="text-sm font-semibold text-zinc-900">Who pays and how</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-zinc-700 mb-1">Payment type *</label>
               <select
@@ -1544,134 +1792,8 @@ export function EngagementFormWizard({
               </select>
             </div>
 
-            {typeConfig.needsConsultation && (
+            {offeringsVisibility.showSlotDuration ? (
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Consultation mode *
-                </label>
-                <select
-                  value={formData.consultation_mode ?? ""}
-                  onChange={(e) => handleConsultationModeChange(e.target.value || undefined)}
-                  className={inputClass}
-                >
-                  {CONSULTATION_MODE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Offline uses on-site consultation cabins. Online uses each expert&apos;s calendar
-                  availability.
-                </p>
-              </div>
-            )}
-
-            {typeConfig.needsBloodCollection && (
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Blood collection mode *
-                </label>
-                <select
-                  value={formData.blood_collection_type ?? ""}
-                  onChange={(e) => handleBloodModeChange(e.target.value || undefined)}
-                  className={inputClass}
-                >
-                  {BLOOD_COLLECTION_TYPE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Camp collection uses on-site cabins. Home collection uses Healthians per participant.
-                </p>
-              </div>
-            )}
-
-            {typeConfig.needsBloodCollection && (
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-zinc-700 mb-1">Auto booking</label>
-                <div className="flex flex-wrap gap-4">
-                  <label
-                    className={`inline-flex items-center gap-2 text-sm ${
-                      formData.blood_collection_type === "camp_collection"
-                        ? "text-zinc-400 cursor-not-allowed"
-                        : "text-zinc-700"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="auto_booking"
-                      checked={Boolean(formData.auto_booking)}
-                      disabled={formData.blood_collection_type === "camp_collection"}
-                      onChange={() => setFormData({ ...formData, auto_booking: true })}
-                    />
-                    Yes
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
-                    <input
-                      type="radio"
-                      name="auto_booking"
-                      checked={!formData.auto_booking}
-                      onChange={() => setFormData({ ...formData, auto_booking: false })}
-                    />
-                    No
-                  </label>
-                </div>
-                <p className="text-xs text-zinc-500 mt-1">
-                  When enabled, creates the diagnostic partner order after onboard (group) or payment
-                  confirm (patient). Not available for camp collection.
-                </p>
-              </div>
-            )}
-
-            {typeConfig.needsBloodCollection &&
-              formData.blood_collection_type === "camp_collection" && (
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-zinc-700 mb-1">Healthians Camp ID</label>
-                <input
-                  type="number"
-                  value={formData.external_camp_id ?? ""}
-                  onChange={(e) =>
-                    setFormData({ ...formData, external_camp_id: toNumberOrNull(e.target.value) })
-                  }
-                  className={inputClass}
-                  placeholder="Optional for B2C engagements"
-                />
-              </div>
-            )}
-
-            {typeConfig.needsHealthiansZone && (
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Healthians Zone ID {zoneLoading && <span className="text-xs text-zinc-400">(loading...)</span>}
-                </label>
-                <input
-                  type="text"
-                  value={formData.healthians_zone_id ?? ""}
-                  onChange={(e) => setFormData({ ...formData, healthians_zone_id: e.target.value || undefined })}
-                  className={inputClass}
-                  placeholder="Auto-filled for Healthians packages"
-                />
-                {zoneMessage && (
-                  <p
-                    className={`mt-1 text-xs ${
-                      zoneMessageTone === "success"
-                        ? "text-green-700"
-                        : zoneMessageTone === "error"
-                          ? "text-red-600"
-                          : "text-amber-700"
-                    }`}
-                  >
-                    {zoneMessage}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {typeConfig.needsSlotDuration && (
-              <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-1">Slot duration (min)</label>
                 <input
                   type="number"
@@ -1680,13 +1802,56 @@ export function EngagementFormWizard({
                   value={formData.slot_duration}
                   onChange={(e) => setFormData({ ...formData, slot_duration: Number(e.target.value) })}
                   className={inputClass}
+                  data-testid="engagement-slot-duration"
                 />
                 <p className="text-xs text-zinc-500 mt-1">
-                  Default engagement duration. Per-cabin duration is set in the Schedule step.
+                  Default duration for camp schedule cabins.
                 </p>
               </div>
-            )}
+            ) : null}
 
+            {typeConfig.needsBloodCollection ? (
+              <div className="md:col-span-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-sm font-medium text-zinc-700" htmlFor="auto-booking-switch">
+                    Auto booking
+                  </label>
+                  <BooleanSwitch
+                    id="auto-booking-switch"
+                    data-testid="auto-booking-switch"
+                    checked={Boolean(formData.auto_booking)}
+                    disabled={formData.blood_collection_type === "camp_collection"}
+                    onChange={(next) => setFormData({ ...formData, auto_booking: next })}
+                  />
+                </div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Book the blood test automatically after onboard or payment. Not available for camp
+                  collection.
+                </p>
+              </div>
+            ) : null}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 p-4">
+              <button
+                type="button"
+                onClick={() => setIntegrationsCardOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 text-sm font-semibold text-zinc-900"
+                data-testid="integrations-card-toggle"
+              >
+                <span>Integrations</span>
+                {integrationsCardOpen ? (
+                  <ChevronDown className="w-4 h-4" aria-hidden />
+                ) : (
+                  <ChevronRight className="w-4 h-4" aria-hidden />
+                )}
+              </button>
+              {(integrationsCardOpen ||
+                typeConfig.needsMetsights ||
+                typeConfig.needsFitPrint ||
+                typeConfig.needsAssessment) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
             {typeConfig.needsMetsights && (
               <>
                 <div>
@@ -1800,8 +1965,9 @@ export function EngagementFormWizard({
                   <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 flex gap-2">
                     <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
                     <p className="text-xs text-blue-800">
-                      Blood collection uses Healthians per participant — no on-site blood test
-                      cabins are needed.
+                      Home collection is handled by{" "}
+                      {diagnosticProviderDisplayName(resolvedProviders.primary)} per participant — no
+                      on-site blood cabins are needed.
                     </p>
                   </div>
                 )}
@@ -1827,9 +1993,9 @@ export function EngagementFormWizard({
                       className="w-4 h-4 mt-0.5"
                     />
                     <div>
-                      <p className="text-sm font-medium text-zinc-900">Blood test schedule</p>
+                      <p className="text-sm font-medium text-zinc-900">Set up dates and cabins now</p>
                       <p className="text-xs text-zinc-500 mt-0.5">
-                        Configure camp dates, blood-test cabins, and time slots.
+                        Blood test camp dates, cabins, and time slots.
                       </p>
                     </div>
                   </label>
@@ -1846,15 +2012,18 @@ export function EngagementFormWizard({
                       className="w-4 h-4 mt-0.5"
                     />
                     <div>
-                      <p className="text-sm font-medium text-zinc-900">Consultation schedule</p>
+                      <p className="text-sm font-medium text-zinc-900">Set up dates and cabins now</p>
                       <p className="text-xs text-zinc-500 mt-0.5">
-                        Configure on-site consultation dates, cabins, and time slots.
+                        On-site consultation dates, cabins, and time slots.
                       </p>
                     </div>
                   </label>
                 )}
               </div>
             )}
+              </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1882,25 +2051,80 @@ export function EngagementFormWizard({
             engagementId={mode === "edit" ? engagementId ?? null : null}
             profileParams={notificationProfileParams}
             returnTo={notificationsReturnTo}
+            diagnosticProvider={diagnosticProviderDisplayName(resolvedProviders.primary)}
+            needsBlood={typeConfig.needsBloodCollection}
+            needsConsultation={typeConfig.needsConsultation}
+            paymentType={formData.payment_type}
+            autoBooking={Boolean(formData.auto_booking)}
+            onSetupLoaded={handleNotificationSetupLoaded}
+          />
+        )}
+
+        {currentStepKey === "review" && (
+          <EngagementWizardReviewStep
+            formData={{ ...formData, slot_detail: slotDetailForSubmit(slotDetail) }}
+            selectedTypeLabel={
+              engagementTypes.find((t) => t.id === selectedTypeId)?.display_name ?? null
+            }
+            packageLabels={{
+              single:
+                packageMode === "single" && formData.diagnostic_package_id
+                  ? diagnosticBootstrapById.get(formData.diagnostic_package_id)?.package_name ??
+                    `Package #${formData.diagnostic_package_id}`
+                  : undefined,
+              male:
+                formData.diagnostic_package_id_male
+                  ? diagnosticBootstrapById.get(formData.diagnostic_package_id_male)?.package_name ??
+                    `Package #${formData.diagnostic_package_id_male}`
+                  : undefined,
+              female:
+                formData.diagnostic_package_id_female
+                  ? diagnosticBootstrapById.get(formData.diagnostic_package_id_female)?.package_name ??
+                    `Package #${formData.diagnostic_package_id_female}`
+                  : undefined,
+            }}
+            providers={resolvedProviders}
+            scheduleIntent={scheduleIntent}
+            selectedTypeCode={selectedTypeCode}
+            notificationSummary={notificationSummary}
+            blockingErrors={reviewBlockingErrors}
+            steps={steps}
+            onEditStep={(key) => goToStep(findStepIndex(key))}
           />
         )}
 
       </form>
       </div>
       <div className={footerClass}>
-        <button
-          type="button"
-          onClick={handleCancel}
-          disabled={submitting}
-          className="w-full sm:w-auto px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-        >
-          Cancel
-        </button>
+        <div className="flex gap-2 w-full sm:w-auto">
+          {stepIndex > 0 ? (
+            <button
+              type="button"
+              onClick={() => goToStep(stepIndex - 1)}
+              disabled={submitting}
+              className="w-full sm:w-auto px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              data-testid="engagement-wizard-back"
+            >
+              Back
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={submitting}
+            className="w-full sm:w-auto px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => void handleSaveAndNext()}
-          disabled={submitting}
+          disabled={
+            submitting || (currentStepKey === "review" && reviewBlockingErrors.length > 0)
+          }
           className="w-full sm:w-auto px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50"
+          data-testid="engagement-wizard-primary"
         >
           {saveAndNextLabel}
         </button>

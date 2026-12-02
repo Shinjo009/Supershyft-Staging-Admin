@@ -103,6 +103,49 @@ export function flattenEngagementEventNotifications(
   return rows;
 }
 
+export type EngagementEventNotificationChip =
+  | "not_sending"
+  | "platform_default"
+  | "customised";
+
+export function engagementEventNotificationChip(
+  rows: EngagementNotificationTriggerRow[]
+): EngagementEventNotificationChip {
+  if (rows.length === 0) return "not_sending";
+  if (rows.every((r) => r.platformDefault)) return "platform_default";
+  return "customised";
+}
+
+export function chipLabelForEngagementEvent(rows: EngagementNotificationTriggerRow[]): string {
+  const chip = engagementEventNotificationChip(rows);
+  if (chip === "not_sending") return "Not sending";
+  if (chip === "platform_default") return "Using platform default";
+  return "Customised";
+}
+
+export function formatPlainEngagementEventChannelSummary(
+  rows: EngagementNotificationTriggerRow[]
+): string {
+  if (rows.length === 0) return "No messages configured";
+  const byRecipient = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const recipient = row.recipientLabel.trim() || "Recipient";
+    const channel =
+      row.binding.delivery_channel?.trim().toLowerCase() ||
+      (row.notificationLabel.toLowerCase().includes("email") ? "email" : "whatsapp");
+    const chLabel = channelLabel(channel);
+    const inner = byRecipient.get(recipient) ?? new Map<string, number>();
+    inner.set(chLabel, (inner.get(chLabel) ?? 0) + 1);
+    byRecipient.set(recipient, inner);
+  }
+  const parts: string[] = [];
+  for (const [recipient, channels] of byRecipient) {
+    const chParts = [...channels.entries()].map(([ch, n]) => `${n} ${ch}`);
+    parts.push(`${recipient} gets ${chParts.join(" + ")}`);
+  }
+  return parts.join("; ");
+}
+
 export function formatEngagementEventTriggerSummary(rows: EngagementNotificationTriggerRow[]): string {
   if (rows.length === 0) {
     return "No notifications configured";

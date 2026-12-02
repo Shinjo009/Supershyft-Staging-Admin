@@ -10,12 +10,18 @@ import {
   notificationsApi,
 } from "../../lib/api";
 import {
+  chipLabelForEngagementEvent,
   engagementHasCustomNotificationSlots,
   flattenEngagementEventNotifications,
-  formatEngagementEventTriggerSummary,
+  formatPlainEngagementEventChannelSummary,
   type EngagementNotificationTriggerRow,
 } from "../../lib/engagementNotificationTriggers";
-import { buildNotificationServicesByKey, normalizeRecipientTypeForWizard, selectableRowClass } from "../notifications/notificationsUiShared";
+import {
+  ENGAGEMENT_NOTIFICATION_SECTION_ORDER,
+  groupEngagementNotificationEventCodes,
+} from "../../lib/engagementNotificationEventGroups";
+import { buildEngagementNotificationPlainHeader } from "../../lib/engagementNotificationPlainHeader";
+import { buildNotificationServicesByKey, normalizeRecipientTypeForWizard } from "../notifications/notificationsUiShared";
 import { EngagementEventNotificationsModal } from "./EngagementEventNotificationsModal";
 
 export type EngagementNotificationProfileParams = {
@@ -33,6 +39,11 @@ type Props = {
   onSetupLoaded?: (setup: EngagementNotificationSetup) => void;
   notificationServices?: NotificationServiceItem[];
   readOnly?: boolean;
+  diagnosticProvider?: string;
+  needsBlood?: boolean;
+  needsConsultation?: boolean;
+  paymentType?: string | null;
+  autoBooking?: boolean;
 };
 
 type LocationRestoreState = {
@@ -53,6 +64,11 @@ export function EngagementNotificationSetupPanel({
   onSetupLoaded,
   notificationServices: notificationServicesProp,
   readOnly = false,
+  diagnosticProvider,
+  needsBlood = false,
+  needsConsultation = false,
+  paymentType,
+  autoBooking = false,
 }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -301,18 +317,46 @@ export function EngagementNotificationSetupPanel({
     await load();
   };
 
-  const eventSummaries = useMemo(() => {
-    if (!setup) return new Map<string, string>();
+  const handleUseRecommendedSettings = async () => {
+    if (!resolvedEngagementId || readOnly) return;
+    await ensureEngagementCopies();
+    await load();
+  };
+
+  const plainHeader = useMemo(
+    () =>
+      buildEngagementNotificationPlainHeader({
+        bloodCollectionType: profileParams?.blood_collection_type,
+        consultationMode: profileParams?.consultation_mode,
+        paymentType: paymentType ?? profileParams?.payment_type,
+        diagnosticProvider,
+        autoBooking,
+        needsBlood,
+        needsConsultation,
+      }),
+    [autoBooking, diagnosticProvider, needsBlood, needsConsultation, paymentType, profileParams]
+  );
+
+  const eventRowMeta = useMemo(() => {
+    if (!setup) return new Map<string, { summary: string; chip: string }>();
     const customized = engagementHasCustomNotificationSlots(setup.events);
-    const map = new Map<string, string>();
+    const map = new Map<string, { summary: string; chip: string }>();
     for (const event of setup.events) {
       const rows = flattenEngagementEventNotifications(event, servicesByKey, {
         engagementCustomized: customized,
       });
-      map.set(event.event_code, formatEngagementEventTriggerSummary(rows));
+      map.set(event.event_code, {
+        summary: formatPlainEngagementEventChannelSummary(rows),
+        chip: chipLabelForEngagementEvent(rows),
+      });
     }
     return map;
   }, [setup, servicesByKey]);
+
+  const groupedEvents = useMemo(() => {
+    if (!setup) return null;
+    return groupEngagementNotificationEventCodes(setup.events);
+  }, [setup]);
 
   if (loading || seeding) {
     return (
@@ -351,57 +395,91 @@ export function EngagementNotificationSetupPanel({
           {error}
         </div>
       ) : null}
-      <p className="text-sm text-zinc-600" title={setup.profile_key}>
-        <span className="font-medium text-zinc-900">{setup.profile_label}</span>
-        <span className="text-zinc-400 mx-2">·</span>
-        {events.length} event{events.length === 1 ? "" : "s"}
+      <p
+        className="text-sm text-zinc-700"
+        data-testid="engagement-notifications-plain-header"
+        title={`Advanced: ${setup.profile_key}`}
+      >
+        {plainHeader}
       </p>
+
+      {editable ? (
+        <button
+          type="button"
+          onClick={() => void handleUseRecommendedSettings()}
+          className="text-sm font-medium text-zinc-800 hover:text-zinc-900 underline-offset-2 hover:underline"
+          data-testid="engagement-notifications-use-recommended"
+        >
+          Use recommended settings
+        </button>
+      ) : null}
 
       <p className="text-xs text-zinc-500">
         {readOnly
-          ? "Select an event to see which notifications are sent."
-          : "Select an event to view or edit notifications for this engagement."}
+          ? "Select a message to see who receives it."
+          : "Select a message to view or edit it for this engagement."}
       </p>
 
       {events.length === 0 ? (
         <p className="text-sm text-zinc-500">
           No notification events apply to this engagement profile.
-          {editable ? " You can add an extra event below." : ""}
+          {editable ? " You can add another message below." : ""}
         </p>
       ) : (
-        <div
-          className="border border-zinc-200 rounded-xl overflow-hidden divide-y divide-zinc-100"
-          data-testid="engagement-notifications-events-list"
-        >
-          {events.map((event) => (
-            <button
-              key={event.event_code}
-              type="button"
-              onClick={() => setModalEventCode(event.event_code)}
-              className={`${selectableRowClass(false)} w-full rounded-none border-0 border-b border-zinc-100 last:border-b-0 px-4 py-3 flex items-center justify-between gap-3`}
-              data-testid="engagement-notifications-event-row"
-            >
-              <div className="min-w-0 text-left">
-                <div className="font-medium text-zinc-900">{event.name}</div>
-                <div className="text-xs text-zinc-600 mt-1">
-                  {eventSummaries.get(event.event_code) ?? "No notifications configured"}
+        <div className="space-y-4" data-testid="engagement-notifications-events-list">
+          {ENGAGEMENT_NOTIFICATION_SECTION_ORDER.map((section) => {
+            const sectionEvents = groupedEvents?.get(section.id) ?? [];
+            if (sectionEvents.length === 0) return null;
+            return (
+              <div key={section.id}>
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-2">
+                  {section.label}
+                </h4>
+                <div className="border border-zinc-200 rounded-xl overflow-hidden divide-y divide-zinc-100">
+                  {sectionEvents.map((event) => {
+                    const meta = eventRowMeta.get(event.event_code);
+                    return (
+                      <button
+                        key={event.event_code}
+                        type="button"
+                        onClick={() => setModalEventCode(event.event_code)}
+                        className="w-full rounded-none border-0 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
+                        data-testid="engagement-notifications-event-row"
+                      >
+                        <div className="min-w-0 text-left">
+                          <div className="font-medium text-zinc-900">{event.name}</div>
+                          <div className="text-xs text-zinc-600 mt-1">
+                            {meta?.summary ?? "No messages configured"}
+                          </div>
+                          {event.is_extra ? (
+                            <span className="inline-block mt-1.5 text-[10px] uppercase tracking-wide text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                              Extra
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700"
+                            data-testid="engagement-notifications-event-chip"
+                          >
+                            {meta?.chip ?? "Not sending"}
+                          </span>
+                          <ChevronRight className="w-5 h-5 text-zinc-400" aria-hidden />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-                {event.is_extra ? (
-                  <span className="inline-block mt-1.5 text-[10px] uppercase tracking-wide text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                    Extra
-                  </span>
-                ) : null}
               </div>
-              <ChevronRight className="w-5 h-5 text-zinc-400 shrink-0" aria-hidden />
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {editable && setup.addable_events?.length > 0 ? (
         <div className="flex flex-col sm:flex-row gap-2 sm:items-end border border-dashed border-zinc-300 rounded-lg p-4">
           <label className="flex-1 text-sm text-zinc-800">
-            Add event outside profile
+            Add another message
             <select
               value={addEventCode}
               onChange={(e) => setAddEventCode(e.target.value)}
@@ -410,7 +488,7 @@ export function EngagementNotificationSetupPanel({
               <option value="">Select event…</option>
               {setup.addable_events.map((ev) => (
                 <option key={ev.code} value={ev.code}>
-                  {ev.name} ({ev.code})
+                  {ev.name}
                 </option>
               ))}
             </select>

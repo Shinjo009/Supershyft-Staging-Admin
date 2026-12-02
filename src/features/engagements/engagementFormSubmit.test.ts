@@ -3,6 +3,7 @@ import {
   buildEngagementCreatePayload,
   buildEngagementUpdatePayload,
   buildEngagementUpdatePayloadForWizardStep,
+  engagementOfferingsFieldsWithProvider,
 } from "./engagementFormSubmit";
 import type { EngagementCreate } from "../../lib/api";
 
@@ -108,5 +109,21 @@ describe("buildEngagementUpdatePayloadForWizardStep", () => {
     );
     expect(payload.slot_detail).toEqual(slot_detail);
     expect(payload).not.toHaveProperty("assessment_package_id");
+  });
+});
+
+describe("engagementOfferingsFieldsWithProvider", () => {
+  it("clears healthians_zone_id and external_camp_id for non-Healthians", () => {
+    const data = minimalEngagementCreate({
+      healthians_zone_id: "zone-99",
+      external_camp_id: 42,
+    });
+    const fields = engagementOfferingsFieldsWithProvider(data, {
+      includeHealthiansZone: false,
+      includeExternalCampId: false,
+      includeSlotDurationFromForm: false,
+    });
+    expect(fields.healthians_zone_id).toBeNull();
+    expect(fields.external_camp_id).toBeNull();
   });
 });

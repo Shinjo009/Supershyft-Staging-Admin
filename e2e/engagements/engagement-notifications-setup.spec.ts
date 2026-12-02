@@ -55,7 +55,7 @@ const MOCK_ENGAGEMENT = {
   engagement_id: ENGAGEMENT_ID,
   engagement_code: ENGAGEMENT_CODE,
   engagement_name: "E2E Notifications Engagement",
-  engagement_type: "b2b_camp",
+  engagement_type: 1,
   payment_type: "paid_by_group",
   status: "active",
   organization_id: 1,
@@ -74,6 +74,19 @@ async function mockEngagementNotificationApis(page: Page) {
 
     if (method === "OPTIONS") {
       await route.fulfill({ status: 204 });
+      return;
+    }
+
+    if (url.includes("/employees/auth/refresh-token") && method === "POST") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            tokens: { access_token: "e2e-access-token", refresh_token: "e2e-refresh-token" },
+          },
+        }),
+      });
       return;
     }
 
@@ -164,6 +177,42 @@ async function mockEngagementNotificationApis(page: Page) {
       return;
     }
 
+    if (url.includes("/expert-types")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [], meta: {} }),
+      });
+      return;
+    }
+
+    if (url.includes("/questionnaire-categories")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [], meta: {} }),
+      });
+      return;
+    }
+
+    if (url.includes("/diagnostic-packages/groups")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [], meta: {} }),
+      });
+      return;
+    }
+
+    if (url.includes("/custom-package-options")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { eligible: false, groups: [], diagnostic_packages: [] } }),
+      });
+      return;
+    }
+
     await route.continue();
   });
 }
@@ -183,10 +232,10 @@ test.describe("Engagement notifications setup UI", () => {
   test("view tab uses plain summary and modal without actions", async ({ page }) => {
     await openNotificationsViewTab(page);
 
-    await expect(page.getByText(/notifications triggered/i).first()).toBeVisible();
-    await expect(page.getByText(/bindings/i)).toHaveCount(0);
+    await expect(page.getByTestId("engagement-notifications-plain-header")).toBeVisible();
+    await expect(page.getByTestId("engagement-notifications-event-chip").first()).toBeVisible();
 
-    await page.getByText("BioAI report ready").click();
+    await page.getByTestId("engagement-notifications-event-row").first().click();
     await expect(page.getByTestId("engagement-event-notifications-modal")).toBeVisible();
     await expect(page.getByTestId("engagement-notification-trigger-row")).toHaveCount(2);
     await expect(page.getByTestId("engagement-notification-edit-row")).toHaveCount(0);
@@ -195,7 +244,7 @@ test.describe("Engagement notifications setup UI", () => {
 
   test("modal closes back to event list", async ({ page }) => {
     await openNotificationsViewTab(page);
-    await page.getByText("BioAI report ready").click();
+    await page.getByTestId("engagement-notifications-event-row").first().click();
     await expect(page.getByTestId("engagement-event-notifications-modal")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("engagement-event-notifications-modal")).toHaveCount(0);
@@ -206,12 +255,12 @@ test.describe("Engagement notifications setup UI", () => {
     await expect(page.getByTestId("engagement-notifications-events-list")).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByText("BioAI report ready").click();
+    await page.getByTestId("engagement-notifications-event-row").first().click();
     await expect(page.getByTestId("engagement-event-notifications-modal")).toBeVisible();
     await expect(page.getByTestId("engagement-notification-trigger-row")).toHaveCount(2);
     await expect(page.getByTestId("engagement-notification-edit-row")).toHaveCount(2);
     await expect(page.getByTestId("engagement-notification-delete-row")).toHaveCount(2);
-    await expect(page.getByTestId("engagement-notification-add-binding")).toBeVisible();
+    await expect(page.getByTestId("engagement-notification-add-binding")).toHaveText(/Add a message/i);
   });
 
   test("deleting the last binding for an event does not restore platform defaults", async ({
@@ -231,7 +280,20 @@ test.describe("Engagement notifications setup UI", () => {
         return;
       }
 
-      if (url.includes("/employees/auth/me")) {
+      if (url.includes("/employees/auth/refresh-token") && method === "POST") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            tokens: { access_token: "e2e-access-token", refresh_token: "e2e-refresh-token" },
+          },
+        }),
+      });
+      return;
+    }
+
+    if (url.includes("/employees/auth/me")) {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
@@ -361,6 +423,29 @@ test.describe("Engagement notifications setup UI", () => {
         return;
       }
 
+      if (url.includes("/expert-types") || url.includes("/questionnaire-categories")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: [], meta: {} }),
+        });
+        return;
+      }
+
+      if (url.includes("/diagnostic-packages/groups") || url.includes("/custom-package-options")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: url.includes("custom-package")
+              ? { eligible: false, groups: [], diagnostic_packages: [] }
+              : [],
+            meta: {},
+          }),
+        });
+        return;
+      }
+
       await route.continue();
     });
 
@@ -370,7 +455,10 @@ test.describe("Engagement notifications setup UI", () => {
     await expect(page.getByTestId("engagement-notifications-events-list")).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByText("User onboarded to engagement").click();
+    await page
+      .getByTestId("engagement-notifications-event-row")
+      .filter({ hasText: "User onboarded" })
+      .click();
     await expect(page.getByTestId("engagement-event-notifications-modal")).toBeVisible();
     await expect(page.getByTestId("engagement-notification-trigger-row")).toHaveCount(1);
 

@@ -23,6 +23,7 @@ import type {
 } from "../../lib/api";
 import { engagementsApi, getApiError } from "../../lib/api";
 import {
+  formatScheduleSummaryOneLine,
   getScheduleTitle,
   summarizeSlotDetail,
   type ScheduleIntent,
@@ -498,14 +499,21 @@ export function EngagementScheduleStep({
       : [];
   const selectedDateHasNoCabins = currentSelectedDate != null && currentCabins.length === 0;
 
+  const summaryLine = formatScheduleSummaryOneLine(summary);
+
   return (
     <div className="space-y-4">
+      {summaryLine ? (
+        <p className="text-sm text-zinc-700" data-testid="schedule-summary-line">
+          {summaryLine}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
           <p className="text-sm text-zinc-500 mt-1">
-            Add dates and cabins for each section, copy from a past engagement, or skip to
-            configure later.
+            Set up dates and cabins now, copy from a past engagement, or skip for now and add them
+            later.
           </p>
         </div>
         <button

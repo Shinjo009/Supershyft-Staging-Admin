@@ -37,7 +37,9 @@ export function EngagementEventNotificationsModal({
   return (
     <Modal open={open} onClose={onClose} title={event.name} maxWidthClassName="max-w-2xl">
       <div className="space-y-4" data-testid="engagement-event-notifications-modal">
-        <p className="text-xs font-mono text-zinc-500">{event.event_code}</p>
+        <p className="text-sm text-zinc-600">
+          Choose who receives this automated message and which template is used.
+        </p>
         {platformDefaultsOnly ? (
           <p className="text-sm text-zinc-600">
             These are platform defaults for this event. Customize to override for this engagement.
@@ -51,8 +53,8 @@ export function EngagementEventNotificationsModal({
             <table className="w-full text-sm">
               <thead className="bg-zinc-50 text-left text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Recipient</th>
-                  <th className="px-3 py-2 font-medium">Notification</th>
+                  <th className="px-3 py-2 font-medium">Who gets it</th>
+                  <th className="px-3 py-2 font-medium">Message</th>
                   {editable ? <th className="px-3 py-2 font-medium w-28">Action</th> : null}
                 </tr>
               </thead>
@@ -106,7 +108,7 @@ export function EngagementEventNotificationsModal({
                 onClick={() => onCustomizePlatformDefaults()}
                 className="text-sm font-medium text-zinc-700 hover:text-zinc-900 underline-offset-2 hover:underline"
               >
-                Customize platform defaults for this engagement
+                Use recommended settings for this engagement
               </button>
             ) : (
               <span />
@@ -119,11 +121,14 @@ export function EngagementEventNotificationsModal({
                 data-testid="engagement-notification-add-binding"
               >
                 <Plus className="w-4 h-4" />
-                Add notification
+                Add a message
               </Link>
             ) : null}
           </div>
         ) : null}
+        <p className="text-[11px] text-zinc-400" data-testid="engagement-event-technical-code">
+          Technical details: {event.event_code}
+        </p>
       </div>
     </Modal>
   );

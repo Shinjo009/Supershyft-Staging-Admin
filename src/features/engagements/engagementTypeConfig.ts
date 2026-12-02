@@ -247,6 +247,13 @@ export type ScheduleSummary = {
   consultCabins: number;
 };
 
+export function formatScheduleSummaryOneLine(summary: ScheduleSummary): string {
+  const dates = summary.bloodDates + summary.consultDates;
+  const cabins = summary.bloodCabins + summary.consultCabins;
+  if (dates === 0 && cabins === 0) return "";
+  return `${dates} date${dates === 1 ? "" : "s"}, ${cabins} cabin${cabins === 1 ? "" : "s"}`;
+}
+
 export function summarizeSlotDetail(slotDetail: SlotDetail | null | undefined): ScheduleSummary {
   const empty: ScheduleSummary = {
     bloodDates: 0,

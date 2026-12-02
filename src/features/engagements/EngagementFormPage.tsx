@@ -13,7 +13,6 @@ import {
 } from "./engagementFormData";
 import {
   buildEngagementCreatePayload,
-  buildEngagementUpdatePayload,
   buildEngagementUpdatePayloadForWizardStep,
   type EngagementWizardSaveStep,
 } from "./engagementFormSubmit";
@@ -40,6 +39,7 @@ const STEP_KEYS: EngagementFormStepKey[] = [
   "offerings",
   "schedule",
   "notifications",
+  "review",
 ];
 
 function parseStepKey(raw: string | null): EngagementFormStepKey | undefined {
@@ -196,43 +196,17 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
     }
   };
 
-  const handleSubmit = async (data: EngagementCreate) => {
-    setSubmitting(true);
-    setError(null);
-    try {
-      if (mode === "add") {
-        const createPayload = buildEngagementCreatePayload(data);
-        const created = await engagementsApi.create(createPayload);
-        const createdRow = created.data.data as { engagement_id: number; engagement_code?: string };
-        const code = (createdRow.engagement_code ?? "").trim();
-        if (code) {
-          navigate(`/engagements/${encodeURIComponent(code)}?tab=assistants`);
-        } else {
-          navigate("/engagements");
-        }
-        return;
-      }
-
-      if (!engagement) return;
-      const { payload, nextCampNo } = buildEngagementUpdatePayload(data);
-      const currentCampNo = engagement.camp_no ?? null;
-      const code = (engagement.engagement_code ?? engagementCode ?? "").trim();
-      if (payload.organization_id && nextCampNo != null && currentCampNo !== nextCampNo) {
-        setCampNoConfirm({
-          payload,
-          currentCampNo,
-          nextCampNo,
-          engagementCode: code,
-        });
-        return;
-      }
-      await performUpdate(engagement.engagement_id, { ...payload, camp_no: nextCampNo }, code, {
-        navigateAway: true,
-      });
-    } catch (err) {
-      setError(getApiError(err));
-    } finally {
-      setSubmitting(false);
+  const handleFinishWizard = () => {
+    const code = (
+      engagement?.engagement_code ??
+      formData?.engagement_code ??
+      engagementCode ??
+      ""
+    ).trim();
+    if (code) {
+      navigate(`/engagements/${encodeURIComponent(code)}?tab=assistants`);
+    } else {
+      navigate("/engagements");
     }
   };
 
@@ -257,6 +231,9 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
       }
 
       if (!engagement) return false;
+      if (helpers.step === "review") {
+        return true;
+      }
       const { payload, nextCampNo } = buildEngagementUpdatePayloadForWizardStep(data, helpers.step);
       const currentCampNo = engagement.camp_no ?? null;
       const code = (engagement.engagement_code ?? engagementCode ?? "").trim();
@@ -359,7 +336,7 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
           mode === "add" || Boolean(engagement?.enforce_metsights_pro_gate)
         }
         onClose={() => navigate(backTo)}
-        onSubmit={(data) => void handleSubmit(data)}
+        onFinish={handleFinishWizard}
         onSaveAndContinue={handleSaveAndContinue}
       />
 

@@ -6,7 +6,8 @@ export type EngagementWizardSaveStep =
   | "location"
   | "offerings"
   | "schedule"
-  | "notifications";
+  | "notifications"
+  | "review";
 
 export function emptyToNull(value: string | null | undefined): string | null {
   const trimmed = (value ?? "").trim();
@@ -54,6 +55,33 @@ function normalizePackageIds(data: EngagementCreate) {
       data.diagnostic_package_id_female && data.diagnostic_package_id_female > 0
         ? data.diagnostic_package_id_female
         : null,
+  };
+}
+
+export type OfferingsPayloadProviderOptions = {
+  includeHealthiansZone: boolean;
+  includeExternalCampId: boolean;
+  /** When false, payload still sends slot_duration (defaults to data or 60). */
+  includeSlotDurationFromForm: boolean;
+};
+
+export function engagementOfferingsFieldsWithProvider(
+  data: EngagementCreate,
+  providerOptions?: OfferingsPayloadProviderOptions
+) {
+  const base = engagementOfferingsFields(data);
+  if (!providerOptions) return base;
+  return {
+    ...base,
+    healthians_zone_id: providerOptions.includeHealthiansZone
+      ? base.healthians_zone_id
+      : null,
+    external_camp_id: providerOptions.includeExternalCampId ? base.external_camp_id : null,
+    slot_duration: providerOptions.includeSlotDurationFromForm
+      ? data.slot_duration
+      : data.slot_duration > 0
+        ? data.slot_duration
+        : 60,
   };
 }
 
