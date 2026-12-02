@@ -21,6 +21,7 @@ export async function seedAdminSession(page: Page) {
 
 export type ApiCounters = {
   getServerCalls: () => number;
+  getOverviewSummaryCalls: () => number;
   getNotifCalls: () => number;
   getPeopleCalls: () => number;
   getTestsCalls: () => number;
@@ -42,6 +43,26 @@ export type ApiCounters = {
   getB2cUsersCalls: () => number;
   getB2cTotalBookingsCalls: () => number;
   getB2cLabReportDeliveredCalls: () => number;
+};
+
+const OVERVIEW_SUMMARY = {
+  notification_health: { sent: 80, failed: 5, pending: 15, total: 100 },
+  people_registered: { total: 42 },
+  tests_completed: { total: 63, b2b: 46, b2c: 17 },
+  questionnaire_done: { total: 87, b2b: 57, b2c: 30 },
+  blood_report_generated: { total: 28, b2b: 19, b2c: 9 },
+  bioai_report_generated: { total: 21, b2b: 14, b2c: 7 },
+  consultation_done: { total: 15, b2b: 10, b2c: 5 },
+  open_engagements: { total: 8, b2b: 5, b2c: 3 },
+  tickets: { open: 4, solved: 11, total: 15 },
+  action_center: {
+    upcoming_collections: 11,
+    overdue_collections: 7,
+    questionnaire_pending: 14,
+    blood_reports_pending: 9,
+    bio_ai_pending: 6,
+    consultation_pending: 4,
+  },
 };
 
 const JOURNEY_DETAIL_ROW = {
@@ -104,6 +125,7 @@ const B2C_SUMMARY = {
 
 export async function mockCommandApis(page: Page): Promise<ApiCounters> {
   let serverCalls = 0;
+  let overviewSummaryCalls = 0;
   let notifCalls = 0;
   let peopleCalls = 0;
   let testsCalls = 0;
@@ -217,6 +239,23 @@ export async function mockCommandApis(page: Page): Promise<ApiCounters> {
             cpu_alert: null,
           },
           meta: {},
+        }),
+      });
+      return;
+    }
+
+    if (url.includes("/admin/dashboard/command/overview-summary")) {
+      overviewSummaryCalls += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: OVERVIEW_SUMMARY,
+          meta: {
+            period: "this_week",
+            cached: false,
+            generated_at: new Date().toISOString(),
+          },
         }),
       });
       return;
@@ -696,6 +735,7 @@ export async function mockCommandApis(page: Page): Promise<ApiCounters> {
 
   return {
     getServerCalls: () => serverCalls,
+    getOverviewSummaryCalls: () => overviewSummaryCalls,
     getNotifCalls: () => notifCalls,
     getPeopleCalls: () => peopleCalls,
     getTestsCalls: () => testsCalls,

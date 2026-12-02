@@ -79,21 +79,7 @@ test.describe("Command dashboard UI/UX", () => {
     );
 
     expect(counters.getServerCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getNotifCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getPeopleCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getTestsCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getQuestionnaireCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getBloodReportCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getBioaiReportCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getConsultationDoneCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getOpenEngagementCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getTicketsCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getUpcomingCollectionsCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getOverdueCollectionsCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getQuestionnairePendingCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getBloodReportsPendingCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getBioaiPendingCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getConsultationPendingCalls()).toBeGreaterThanOrEqual(1);
+    expect(counters.getOverviewSummaryCalls()).toBeGreaterThanOrEqual(1);
   });
 
   test("B2B and B2C tabs are enabled; invalid tab normalizes to overview", async ({
@@ -129,58 +115,14 @@ test.describe("Command dashboard UI/UX", () => {
     await expect(page.getByTestId("overview-grid")).toBeVisible();
 
     const serverBefore = counters.getServerCalls();
-    const notifBefore = counters.getNotifCalls();
-    const peopleBefore = counters.getPeopleCalls();
-    const testsBefore = counters.getTestsCalls();
-    const questBefore = counters.getQuestionnaireCalls();
-    const bloodBefore = counters.getBloodReportCalls();
-    const bioaiBefore = counters.getBioaiReportCalls();
-    const consultBefore = counters.getConsultationDoneCalls();
-    const openBefore = counters.getOpenEngagementCalls();
-    const ticketsBefore = counters.getTicketsCalls();
-    const upcomingBefore = counters.getUpcomingCollectionsCalls();
-    const overdueBefore = counters.getOverdueCollectionsCalls();
-    const questPendingBefore = counters.getQuestionnairePendingCalls();
-    const bloodPendingBefore = counters.getBloodReportsPendingCalls();
-    const bioaiPendingBefore = counters.getBioaiPendingCalls();
-    const consultPendingBefore = counters.getConsultationPendingCalls();
+    const summaryBefore = counters.getOverviewSummaryCalls();
 
     await page.getByRole("button", { name: "This month", exact: true }).click();
     await expect(page).toHaveURL(/period=this_month/);
 
-    await expect.poll(() => counters.getNotifCalls()).toBeGreaterThan(notifBefore);
-    await expect.poll(() => counters.getPeopleCalls()).toBeGreaterThan(peopleBefore);
-    await expect.poll(() => counters.getTestsCalls()).toBeGreaterThan(testsBefore);
     await expect
-      .poll(() => counters.getQuestionnaireCalls())
-      .toBeGreaterThan(questBefore);
-    await expect.poll(() => counters.getBloodReportCalls()).toBeGreaterThan(bloodBefore);
-    await expect.poll(() => counters.getBioaiReportCalls()).toBeGreaterThan(bioaiBefore);
-    await expect
-      .poll(() => counters.getConsultationDoneCalls())
-      .toBeGreaterThan(consultBefore);
-    await expect
-      .poll(() => counters.getOpenEngagementCalls())
-      .toBeGreaterThan(openBefore);
-    await expect.poll(() => counters.getTicketsCalls()).toBeGreaterThan(ticketsBefore);
-    await expect
-      .poll(() => counters.getUpcomingCollectionsCalls())
-      .toBeGreaterThan(upcomingBefore);
-    await expect
-      .poll(() => counters.getOverdueCollectionsCalls())
-      .toBeGreaterThan(overdueBefore);
-    await expect
-      .poll(() => counters.getQuestionnairePendingCalls())
-      .toBeGreaterThan(questPendingBefore);
-    await expect
-      .poll(() => counters.getBloodReportsPendingCalls())
-      .toBeGreaterThan(bloodPendingBefore);
-    await expect
-      .poll(() => counters.getBioaiPendingCalls())
-      .toBeGreaterThan(bioaiPendingBefore);
-    await expect
-      .poll(() => counters.getConsultationPendingCalls())
-      .toBeGreaterThan(consultPendingBefore);
+      .poll(() => counters.getOverviewSummaryCalls())
+      .toBeGreaterThan(summaryBefore);
     expect(counters.getServerCalls()).toBe(serverBefore);
   });
 
