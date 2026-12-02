@@ -124,4 +124,38 @@ describe("CommandDashboard Overview fetch", () => {
     unmount();
     expect(signals[0]?.aborted).toBe(true);
   });
+
+  it("Refresh aborts the prior in-flight summary and passes a new AbortSignal", async () => {
+    const { runDashboardRefresh } = await import("../dashboardRefreshRegistry");
+    const signals: AbortSignal[] = [];
+    overviewSummaryMock.mockImplementation(
+      (params?: { refresh?: boolean }, config?: { signal?: AbortSignal }) => {
+        if (config?.signal) signals.push(config.signal);
+        if (params?.refresh) {
+          return Promise.resolve(summaryPayload());
+        }
+        return new Promise(() => {
+          /* hang first load so Refresh can abort it */
+        });
+      }
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/?tab=overview"]}>
+        <CommandDashboard />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(signals.length).toBe(1));
+
+    await act(async () => {
+      runDashboardRefresh();
+    });
+
+    await waitFor(() => expect(signals.length).toBe(2));
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
+    expect(overviewSummaryMock.mock.calls.some((c) => c[0]?.refresh === true)).toBe(
+      true
+    );
+  });
 });

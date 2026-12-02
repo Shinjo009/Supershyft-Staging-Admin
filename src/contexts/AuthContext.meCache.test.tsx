@@ -78,7 +78,7 @@ describe("AuthContext employee me cache", () => {
     });
   });
 
-  it("does not call /employees/auth/me twice within 5 minutes", async () => {
+  it("serves cached /me immediately then revalidates in the background", async () => {
     setEmployeeMeCache("access-token-1", {
       employee_id: 11,
       name: "Ada",
@@ -99,12 +99,20 @@ describe("AuthContext employee me cache", () => {
     );
 
     await waitFor(() => expect(api).not.toBeNull());
-    expect(meMock).not.toHaveBeenCalled();
+    // Shell should be ready from cache without waiting on network.
+    expect(api!.isLoading).toBe(false);
+    expect(api!.displayName).toBe("Ada");
 
+    // Background revalidate from mount loadProfile.
+    await waitFor(() => expect(meMock).toHaveBeenCalledTimes(1));
+
+    meMock.mockClear();
     await act(async () => {
       await api!.refreshProfile();
     });
-    expect(meMock).not.toHaveBeenCalled();
+    // Still SWR: returns after cache apply; one background me() follows.
+    expect(api!.isLoading).toBe(false);
+    await waitFor(() => expect(meMock).toHaveBeenCalledTimes(1));
   });
 
   it("calls /employees/auth/me again after cache clear (logout/login path)", async () => {
@@ -127,9 +135,11 @@ describe("AuthContext employee me cache", () => {
       </AuthProvider>
     );
     await waitFor(() => expect(api).not.toBeNull());
-    expect(meMock).not.toHaveBeenCalled();
+    // Mount SWR background revalidate.
+    await waitFor(() => expect(meMock).toHaveBeenCalledTimes(1));
 
     clearEmployeeMeCache();
+    meMock.mockClear();
     await act(async () => {
       await api!.refreshProfile({ force: true });
     });
