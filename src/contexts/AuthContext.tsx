@@ -213,7 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name: data.name,
           role: data.role,
           permissions: data.permissions,
-          pending_task_count: profile.pendingTaskCount,
+          pending_task_count: profile.pendingTaskCount ?? null,
         });
       } catch {
         // Keep verifyOtp profile if me fails.
@@ -325,7 +325,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name: data.name,
           role: data.role,
           permissions: data.permissions,
-          pending_task_count: profile.pendingTaskCount,
+          pending_task_count: profile.pendingTaskCount ?? null,
         });
         applyEmployeeProfile(profile);
       };
