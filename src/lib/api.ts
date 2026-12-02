@@ -6228,7 +6228,8 @@ export const serverHealthApi = {
       data: { current: ServerHealthCurrent | null; history: HealthRun[] };
       meta: { limit: number; total: number };
     }>("/server-health/overview", { params }),
-  current: () => api.get<{ data: ServerHealthCurrent | null }>("/server-health/current"),
+  current: (config?: { signal?: AbortSignal }) =>
+    api.get<{ data: ServerHealthCurrent | null }>("/server-health/current", config),
   history: (params?: { limit?: number; from?: string; to?: string }) =>
     api.get<{ data: HealthRun[]; meta: { limit: number; total: number } }>(
       "/server-health/history",
@@ -6707,7 +6708,37 @@ export interface CommandTicketRow {
   status: string;
 }
 
+
+export type CommandOverviewSummary = {
+  notification_health: CommandNotificationHealth;
+  people_registered: { total: number };
+  tests_completed: CommandAudienceSplitSummary;
+  questionnaire_done: CommandAudienceSplitSummary;
+  blood_report_generated: CommandAudienceSplitSummary;
+  bioai_report_generated: CommandAudienceSplitSummary;
+  consultation_done: CommandAudienceSplitSummary;
+  open_engagements: CommandAudienceSplitSummary;
+  tickets: CommandTicketsSummary;
+  action_center: {
+    upcoming_collections: number;
+    overdue_collections: number;
+    questionnaire_pending: number;
+    blood_reports_pending: number;
+    bio_ai_pending: number;
+    consultation_pending: number;
+  };
+};
+
 export const commandDashboardApi = {
+  overviewSummary: (
+    params?: CommandPeriodParams & { refresh?: boolean },
+    config?: { signal?: AbortSignal }
+  ) =>
+    api.get<{
+      data: CommandOverviewSummary;
+      meta: { period: string; cached: boolean; generated_at: string };
+    }>("/admin/dashboard/command/overview-summary", { params, ...config }),
+
   notificationHealth: (params?: CommandPeriodParams) =>
     api.get<{ data: CommandNotificationHealth; meta: { period: string } }>(
       "/admin/dashboard/command/notification-health",
