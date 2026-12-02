@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures/auth";
 
 /**
  * Command overview uses camp KPI rules for questionnaire done + Action Center pending.
- * Mocks assert the dashboard calls the endpoints and renders totals.
+ * Overview loads those totals via the combined overview-summary endpoint.
  */
 test.describe("Command dashboard questionnaire KPI", () => {
   test("overview shows questionnaire done and action center pending from API meta", async ({
@@ -21,7 +21,6 @@ test.describe("Command dashboard questionnaire KPI", () => {
       "14"
     );
 
-    expect(counters.getQuestionnaireCalls()).toBeGreaterThanOrEqual(1);
-    expect(counters.getQuestionnairePendingCalls()).toBeGreaterThanOrEqual(1);
+    expect(counters.getOverviewSummaryCalls()).toBeGreaterThanOrEqual(1);
   });
 });

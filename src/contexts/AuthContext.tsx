@@ -20,6 +20,11 @@ import {
   type AuthSessionProfile,
   type SessionRole,
 } from "../lib/authStorage";
+import {
+  clearEmployeeMeCache,
+  getFreshEmployeeMe,
+  setEmployeeMeCache,
+} from "../lib/employeeMeCache";
 import type { EmployeeRole } from "../auth/permissions";
 
 interface AuthState {
@@ -54,7 +59,7 @@ interface AuthContextValue extends AuthState {
     selection: StaffLoginSelection
   ) => Promise<SessionRole | null>;
   logout: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: (opts?: { force?: boolean }) => Promise<void>;
   discoverEligibleRoles: (phone: string) => Promise<StaffEligibleRole[]>;
   sendOtp: (
     phone: string,
@@ -148,8 +153,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return staffAuthApi.resendOtp(phone, selection);
   }, []);
 
+  const applyEmployeeProfile = useCallback((profile: AuthSessionProfile) => {
+    authStorage.setProfile(profile);
+    const nextPermissions = JSON.stringify(profile.permissions ?? null);
+    setState((prev) => {
+      if (
+        prev.isAuthenticated &&
+        !prev.isLoading &&
+        prev.authKind === "employee" &&
+        prev.displayName === profile.name &&
+        prev.employeeId === profile.employeeId &&
+        prev.employeeRole === profile.role &&
+        prev.pendingTaskCount === profile.pendingTaskCount &&
+        JSON.stringify(prev.permissions ?? null) === nextPermissions
+      ) {
+        return prev;
+      }
+      return {
+        isAuthenticated: true,
+        ...profileToState(profile),
+        isLoading: false,
+      };
+    });
+  }, []);
+
   const login = useCallback(async (phone: string, otp: string, selection: StaffLoginSelection) => {
     setError(null);
+    clearEmployeeMeCache();
     const result = await staffAuthApi.verifyOtp(phone, otp, selection);
     const tokens = result.data.tokens;
     authStorage.setTokens(tokens.access_token, tokens.refresh_token);
@@ -165,6 +195,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         permissions: result.data.permissions,
         pendingTaskCount: null,
       };
+      try {
+        const res = await employeesAuthApi.me();
+        const data = res.data.data;
+        profile = {
+          authKind: "employee",
+          name: data.name,
+          role: data.role,
+          employeeId: data.employee_id,
+          partnerId: null,
+          permissions: data.permissions,
+          pendingTaskCount:
+            typeof data.pending_task_count === "number" ? data.pending_task_count : null,
+        };
+        setEmployeeMeCache(tokens.access_token, {
+          employee_id: data.employee_id,
+          name: data.name,
+          role: data.role,
+          permissions: data.permissions,
+          pending_task_count: profile.pendingTaskCount,
+        });
+      } catch {
+        // Keep verifyOtp profile if me fails.
+      }
     } else {
       profile = {
         authKind: "partner",
@@ -196,6 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // ignore
       }
     }
+    clearEmployeeMeCache();
     authStorage.clearTokens();
     setState({
       isAuthenticated: false,
@@ -210,7 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const refreshProfile = useCallback(async () => {
+  const refreshProfile = useCallback(async (opts?: { force?: boolean }) => {
     if (!authStorage.hasAccessToken()) return;
     const kind = authStorage.getAuthKind() ?? authStorage.getProfile()?.authKind;
     if (kind === "partner") {
@@ -225,7 +279,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         permissions: null,
         pendingTaskCount: null,
       };
-    authStorage.setProfile(profile);
+      authStorage.setProfile(profile);
       setState((prev) => {
         if (
           prev.isAuthenticated &&
@@ -246,41 +300,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (kind === "employee") {
-      const res = await employeesAuthApi.me();
-      const data = res.data.data;
-      const profile: AuthSessionProfile = {
-        authKind: "employee",
-        name: data.name,
-        role: data.role,
-        employeeId: data.employee_id,
-        partnerId: null,
-        permissions: data.permissions,
-        pendingTaskCount:
-          typeof data.pending_task_count === "number" ? data.pending_task_count : null,
-      };
-      authStorage.setProfile(profile);
-      const nextPermissions = JSON.stringify(profile.permissions ?? null);
-      setState((prev) => {
-        if (
-          prev.isAuthenticated &&
-          !prev.isLoading &&
-          prev.authKind === "employee" &&
-          prev.displayName === profile.name &&
-          prev.employeeId === profile.employeeId &&
-          prev.employeeRole === profile.role &&
-          JSON.stringify(prev.permissions ?? null) === nextPermissions
-        ) {
-          return prev;
-        }
-        return {
-          isAuthenticated: true,
-          ...profileToState(profile),
-          isLoading: false,
+      const token = authStorage.getAccessToken();
+      if (!token) return;
+
+      const applyFromMePayload = (data: {
+        employee_id: number;
+        name: string;
+        role: string;
+        permissions?: unknown;
+        pending_task_count?: number | null;
+      }) => {
+        const profile: AuthSessionProfile = {
+          authKind: "employee",
+          name: data.name,
+          role: data.role as SessionRole,
+          employeeId: data.employee_id,
+          partnerId: null,
+          permissions: data.permissions,
+          pendingTaskCount:
+            typeof data.pending_task_count === "number" ? data.pending_task_count : null,
         };
-      });
+        setEmployeeMeCache(token, {
+          employee_id: data.employee_id,
+          name: data.name,
+          role: data.role,
+          permissions: data.permissions,
+          pending_task_count: profile.pendingTaskCount,
+        });
+        applyEmployeeProfile(profile);
+      };
+
+      if (!opts?.force) {
+        const cached = getFreshEmployeeMe(token);
+        if (cached) {
+          applyEmployeeProfile({
+            authKind: "employee",
+            name: cached.name,
+            role: cached.role as SessionRole,
+            employeeId: cached.employee_id,
+            partnerId: null,
+            permissions: cached.permissions,
+            pendingTaskCount: cached.pending_task_count,
+          });
+          return;
+        }
+      }
+
+      const res = await employeesAuthApi.me();
+      applyFromMePayload(res.data.data);
       return;
     }
-    // Unknown auth kind — clear session
+    clearEmployeeMeCache();
     authStorage.clearTokens();
     setState({
       isAuthenticated: false,
@@ -293,7 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       pendingTaskCount: null,
       isLoading: false,
     });
-  }, []);
+  }, [applyEmployeeProfile]);
 
   useEffect(() => {
     const token = authStorage.getAccessToken();
@@ -305,6 +375,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await refreshProfile();
       } catch {
+        clearEmployeeMeCache();
         authStorage.clearTokens();
         setState({
           isAuthenticated: false,
@@ -328,7 +399,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handlePermissionsStale = () => {
       if (refreshing) return;
       refreshing = true;
-      void refreshProfile().finally(() => {
+      clearEmployeeMeCache();
+      void refreshProfile({ force: true }).finally(() => {
         refreshing = false;
       });
     };

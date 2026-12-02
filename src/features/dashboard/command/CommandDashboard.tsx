@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import axios from "axios";
 import {
   commandDashboardApi,
   getApiError,
@@ -8,6 +9,7 @@ import {
   type CommandNotificationHealth,
   type CommandTicketsSummary,
 } from "../../../lib/api";
+import { registerDashboardRefresh } from "../dashboardRefreshRegistry";
 import { ActionCenterDetail } from "./ActionCenterDetail";
 import { B2BGrid } from "./B2BGrid";
 import { B2CPanel } from "./B2CPanel";
@@ -38,6 +40,13 @@ import {
   type DashboardTab,
   type PeriodPreset,
 } from "./period";
+
+function isRequestAborted(err: unknown): boolean {
+  if (axios.isCancel(err)) return true;
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; name?: string };
+  return e.code === "ERR_CANCELED" || e.name === "CanceledError" || e.name === "AbortError";
+}
 
 function buildPeriodParams(
   period: PeriodPreset,
@@ -330,12 +339,11 @@ export function CommandDashboard() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setLoadingServer(true);
     serverHealthApi
-      .current()
+      .current({ signal: controller.signal })
       .then((res) => {
-        if (cancelled) return;
         const metrics = res.data.data?.latest_metrics;
         const run = res.data.data?.run;
         setServer({
@@ -345,104 +353,67 @@ export function CommandDashboard() {
         });
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (isRequestAborted(err)) return;
         setLoadError((prev) => prev ?? getApiError(err));
       })
       .finally(() => {
-        if (!cancelled) setLoadingServer(false);
+        if (!controller.signal.aborted) setLoadingServer(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 
-  useEffect(() => {
-    if (tab !== "overview") return;
-    let cancelled = false;
-    setLoadingNotif(true);
-    setLoadingPeople(true);
-    setLoadingTests(true);
-    setLoadingQuestionnaire(true);
-    setLoadingBloodReport(true);
-    setLoadingBioaiReport(true);
-    setLoadingConsultationDone(true);
-    setLoadingOpenEngagement(true);
-    setLoadingTickets(true);
-    setLoadingActionCenter(true);
+  const loadOverviewSummary = useCallback(
+    (opts?: { refresh?: boolean; signal?: AbortSignal }) => {
+      setLoadingNotif(true);
+      setLoadingPeople(true);
+      setLoadingTests(true);
+      setLoadingQuestionnaire(true);
+      setLoadingBloodReport(true);
+      setLoadingBioaiReport(true);
+      setLoadingConsultationDone(true);
+      setLoadingOpenEngagement(true);
+      setLoadingTickets(true);
+      setLoadingActionCenter(true);
 
-    const summaryParams = {
-      ...periodParams,
-      include_rows: false as const,
-      page: 1,
-      limit: 1,
-    };
-
-    Promise.all([
-      commandDashboardApi.notificationHealth(periodParams),
-      commandDashboardApi.peopleRegistered(summaryParams),
-      commandDashboardApi.testsCompleted(summaryParams),
-      commandDashboardApi.questionnaireDone(summaryParams),
-      commandDashboardApi.bloodReportGenerated(summaryParams),
-      commandDashboardApi.bioaiReportGenerated(summaryParams),
-      commandDashboardApi.consultationDone(summaryParams),
-      commandDashboardApi.openEngagements(summaryParams),
-      commandDashboardApi.tickets(summaryParams),
-      commandDashboardApi.upcomingCollections(summaryParams),
-      commandDashboardApi.overdueCollections(summaryParams),
-      commandDashboardApi.questionnairePending(summaryParams),
-      commandDashboardApi.bloodReportsPending(summaryParams),
-      commandDashboardApi.bioaiPending(summaryParams),
-      commandDashboardApi.consultationPending(summaryParams),
-    ])
-      .then(
-        ([
-          notifRes,
-          peopleRes,
-          testsRes,
-          questRes,
-          bloodRes,
-          bioaiRes,
-          consultRes,
-          openRes,
-          ticketsRes,
-          upcomingRes,
-          overdueRes,
-          questPendingRes,
-          bloodPendingRes,
-          bioaiPendingRes,
-          consultPendingRes,
-        ]) => {
-          if (cancelled) return;
-          setNotif(notifRes.data.data);
-          setPeopleTotal(peopleRes.data.meta?.total ?? 0);
-          setTestsSummary(splitFromMeta(testsRes.data.meta));
-          setQuestionnaireSummary(splitFromMeta(questRes.data.meta));
-          setBloodReportSummary(splitFromMeta(bloodRes.data.meta));
-          setBioaiReportSummary(splitFromMeta(bioaiRes.data.meta));
-          setConsultationDoneSummary(splitFromMeta(consultRes.data.meta));
-          setOpenEngagementSummary(splitFromMeta(openRes.data.meta));
+      return commandDashboardApi
+        .overviewSummary(
+          { ...periodParams, refresh: opts?.refresh ? true : undefined },
+          { signal: opts?.signal }
+        )
+        .then((res) => {
+          if (opts?.signal?.aborted) return;
+          const data = res.data.data;
+          setNotif(data.notification_health);
+          setPeopleTotal(data.people_registered?.total ?? 0);
+          setTestsSummary(splitFromMeta(data.tests_completed));
+          setQuestionnaireSummary(splitFromMeta(data.questionnaire_done));
+          setBloodReportSummary(splitFromMeta(data.blood_report_generated));
+          setBioaiReportSummary(splitFromMeta(data.bioai_report_generated));
+          setConsultationDoneSummary(splitFromMeta(data.consultation_done));
+          setOpenEngagementSummary(splitFromMeta(data.open_engagements));
           setTicketsSummary({
-            open: ticketsRes.data.meta?.open ?? 0,
-            solved: ticketsRes.data.meta?.solved ?? 0,
-            total: ticketsRes.data.meta?.total ?? 0,
+            open: data.tickets?.open ?? 0,
+            solved: data.tickets?.solved ?? 0,
+            total: data.tickets?.total ?? 0,
           });
           setActionCenterCounts({
-            upcoming_collections: upcomingRes.data.meta?.total ?? 0,
-            overdue_collections: overdueRes.data.meta?.total ?? 0,
-            questionnaire_pending: questPendingRes.data.meta?.total ?? 0,
-            blood_reports_pending: bloodPendingRes.data.meta?.total ?? 0,
-            bio_ai_pending: bioaiPendingRes.data.meta?.total ?? 0,
-            consultation_pending: consultPendingRes.data.meta?.total ?? 0,
+            upcoming_collections: data.action_center?.upcoming_collections ?? 0,
+            overdue_collections: data.action_center?.overdue_collections ?? 0,
+            questionnaire_pending: data.action_center?.questionnaire_pending ?? 0,
+            blood_reports_pending: data.action_center?.blood_reports_pending ?? 0,
+            bio_ai_pending: data.action_center?.bio_ai_pending ?? 0,
+            consultation_pending: data.action_center?.consultation_pending ?? 0,
           });
           setLoadError(null);
-        }
-      )
-      .catch((err) => {
-        if (cancelled) return;
-        setLoadError(getApiError(err));
-      })
-      .finally(() => {
-        if (!cancelled) {
+        })
+        .catch((err) => {
+          if (isRequestAborted(err) || opts?.signal?.aborted) return;
+          setLoadError(getApiError(err));
+        })
+        .finally(() => {
+          if (opts?.signal?.aborted) return;
           setLoadingNotif(false);
           setLoadingPeople(false);
           setLoadingTests(false);
@@ -453,12 +424,32 @@ export function CommandDashboard() {
           setLoadingOpenEngagement(false);
           setLoadingTickets(false);
           setLoadingActionCenter(false);
-        }
-      });
+        });
+    },
+    [periodParams]
+  );
+
+  useEffect(() => {
+    if (tab !== "overview" || card) return;
+    const controller = new AbortController();
+    void loadOverviewSummary({ signal: controller.signal });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [tab, periodParams.period, periodParams.from, periodParams.to]);
+  }, [tab, card, periodParams.period, periodParams.from, periodParams.to, loadOverviewSummary]);
+
+  useEffect(() => {
+    if (tab !== "overview") {
+      registerDashboardRefresh(null);
+      return;
+    }
+    registerDashboardRefresh(() => {
+      void loadOverviewSummary({ refresh: true });
+    });
+    return () => {
+      registerDashboardRefresh(null);
+    };
+  }, [tab, loadOverviewSummary]);
 
   const interaction = cardInteraction(card, tab);
   const showTabs = !(card && interaction === "new_page");
