@@ -8,6 +8,11 @@ export type TemplateFieldBinding = {
   setValue: (value: string) => void;
 };
 
+export type TemplateVariableFieldMeta = {
+  label?: string;
+  description?: string;
+};
+
 type TemplateVariablePillsProps = {
   fields: string[];
   /** Extra fields only for header / links (merged visually with a separator if both lists used). */
@@ -15,6 +20,8 @@ type TemplateVariablePillsProps = {
   className?: string;
   /** Shown when user clicks a pill but no bound field is focused */
   hint?: string;
+  /** Optional per-path labels and descriptions from the notification catalog */
+  fieldMeta?: Record<string, TemplateVariableFieldMeta>;
 };
 
 type UseTemplateVariableFieldsOptions = {
@@ -87,6 +94,9 @@ export function useTemplateVariableFields({ bindings }: UseTemplateVariableField
 
 const GROUP_ORDER = [
   "staff",
+  "emergency",
+  "error",
+  "provider",
   "participant",
   "user",
   "engagement",
@@ -102,6 +112,9 @@ const GROUP_ORDER = [
 
 const GROUP_LABELS: Record<string, string> = {
   staff: "Staff / recipient",
+  emergency: "Emergency",
+  error: "Error",
+  provider: "Provider",
   participant: "Participant (onboarded user)",
   user: "User (legacy alias)",
   engagement: "Engagement",
@@ -138,11 +151,24 @@ function groupVariableFields(fields: string[]) {
   return sections;
 }
 
+function pillLabel(path: string, fieldMeta?: Record<string, TemplateVariableFieldMeta>) {
+  const meta = fieldMeta?.[path];
+  return meta?.label?.trim() || path;
+}
+
+function pillTitle(path: string, fieldMeta?: Record<string, TemplateVariableFieldMeta>) {
+  const meta = fieldMeta?.[path];
+  const desc = meta?.description?.trim();
+  if (desc) return `${desc} ({{${path}}})`;
+  return `Insert {{${path}}}`;
+}
+
 export function TemplateVariablePills({
   fields,
   legend = "Insert variable",
   className = "",
   hint = "Click a pill to insert at the cursor in the focused field, or drag onto a field.",
+  fieldMeta,
   onInsert,
 }: TemplateVariablePillsProps & { onInsert: (field: string) => void }) {
   const sections = groupVariableFields(fields);
@@ -177,9 +203,9 @@ export function TemplateVariablePills({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onInsert(f)}
                   className="text-xs px-2.5 py-1 rounded-full border border-zinc-300 bg-white text-zinc-800 shadow-sm hover:bg-zinc-100 hover:border-zinc-400 active:scale-[0.98] cursor-grab active:cursor-grabbing"
-                  title={`Insert {{${f}}}`}
+                  title={pillTitle(f, fieldMeta)}
                 >
-                  {f}
+                  {pillLabel(f, fieldMeta)}
                 </button>
               ))}
             </div>

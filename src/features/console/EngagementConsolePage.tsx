@@ -31,7 +31,10 @@ import {
   type ConsoleParticipantBookResponse,
   type ConsoleParticipantFilterFacets,
   type ConsoleParticipantListParams,
+  type EngagementPaymentType,
 } from "../../lib/api";
+import { isParticipantUnpaid, PARTICIPANT_UNPAID_TOOLTIP } from "../../lib/participantPaid";
+import { ParticipantUnpaidBadge } from "../../shared/ui/ParticipantUnpaidBadge";
 
 const CONSOLE_PAGE_SIZE = 10;
 const CONSOLE_SEARCH_LIMIT = 25;
@@ -377,7 +380,10 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
 
   const bookingReadinessReady = engagement?.booking_readiness?.ready ?? true;
 
-  const canBookParticipant = (p: Participant | null) =>
+  const paymentType = engagement?.payment_type as EngagementPaymentType | undefined;
+  const showPaidColumn = paymentType === "paid_by_patient";
+
+  const participantBookEligibleBase = (p: Participant | null) =>
     Boolean(
       mayEditBookings &&
         p &&
@@ -386,10 +392,12 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
         bookingReadinessReady,
     );
 
-  const canCancelBooking = (p: Participant | null) =>
-    Boolean(mayEditBookings && p && isEngagementRunning && isParticipantBooked(p));
+  const canBookParticipant = (p: Participant | null) =>
+    participantBookEligibleBase(p) && !isParticipantUnpaid(paymentType, p);
 
-  const canRescheduleParticipant = (p: Participant | null) =>
+  const showBookParticipantAction = (p: Participant | null) => participantBookEligibleBase(p);
+
+  const participantRescheduleEligibleBase = (p: Participant | null) =>
     Boolean(
       isHomeCollection &&
         mayEditBookings &&
@@ -398,6 +406,15 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
         isParticipantBooked(p) &&
         isCollectionDateAfterToday(p)
     );
+
+  const canRescheduleParticipant = (p: Participant | null) =>
+    participantRescheduleEligibleBase(p) && !isParticipantUnpaid(paymentType, p);
+
+  const showRescheduleParticipantAction = (p: Participant | null) =>
+    participantRescheduleEligibleBase(p);
+
+  const canCancelBooking = (p: Participant | null) =>
+    Boolean(mayEditBookings && p && isEngagementRunning && isParticipantBooked(p));
 
   const closeActionMenu = () => {
     setActionMenuRow(null);
@@ -759,6 +776,11 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
                   <th className="text-left px-4 py-3 font-medium text-zinc-600 hidden md:table-cell">
                     Department
                   </th>
+                  {showPaidColumn && (
+                    <th className="text-left px-3 py-3 font-medium text-zinc-600 hidden sm:table-cell">
+                      Paid
+                    </th>
+                  )}
                   <th className="px-2 sm:px-4 py-3 font-medium text-zinc-600 w-10 sm:w-12">
                   </th>
                 </tr>
@@ -767,7 +789,7 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
                 {participants.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={showPaidColumn ? 9 : 8}
                       className="px-4 py-12 text-center text-zinc-400"
                     >
                       No participants found.
@@ -784,7 +806,12 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
                       className="hover:bg-zinc-50 cursor-pointer transition-colors"
                     >
                       <td className="px-3 sm:px-4 py-3 font-medium text-zinc-900 truncate">
-                        {fullName(p)}
+                        <span className="inline-flex items-center truncate max-w-full">
+                          {fullName(p)}
+                          {showPaidColumn && isParticipantUnpaid(paymentType, p) && (
+                            <ParticipantUnpaidBadge />
+                          )}
+                        </span>
                       </td>
                       <td className="px-3 sm:px-4 py-3 text-zinc-600 truncate">
                         {p.phone ?? "—"}
@@ -804,6 +831,11 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
                       <td className="px-4 py-3 text-zinc-600 truncate hidden md:table-cell">
                         {p.participant_department ?? "—"}
                       </td>
+                      {showPaidColumn && (
+                        <td className="px-3 py-3 text-zinc-600 hidden sm:table-cell whitespace-nowrap">
+                          {p.paid === true ? "Paid" : p.paid === false ? "Unpaid" : "—"}
+                        </td>
+                      )}
                       <td className="px-2 sm:px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <button
@@ -899,31 +931,48 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
               <ClipboardList className="w-4 h-4" />
               Questionnaires
             </button>
-            {canBookParticipant(actionMenuParticipant) && (
+            {showBookParticipantAction(actionMenuParticipant) && (
               <button
                 type="button"
+                disabled={!canBookParticipant(actionMenuParticipant)}
+                title={
+                  actionMenuParticipant &&
+                  isParticipantUnpaid(paymentType, actionMenuParticipant)
+                    ? PARTICIPANT_UNPAID_TOOLTIP
+                    : undefined
+                }
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (actionMenuParticipant) {
+                  if (actionMenuParticipant && canBookParticipant(actionMenuParticipant)) {
                     openBookFor(actionMenuParticipant);
                   }
                 }}
-                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <CalendarPlus className="w-4 h-4" />
                 Book
               </button>
             )}
-            {canRescheduleParticipant(actionMenuParticipant) && (
+            {showRescheduleParticipantAction(actionMenuParticipant) && (
               <button
                 type="button"
+                disabled={!canRescheduleParticipant(actionMenuParticipant)}
+                title={
+                  actionMenuParticipant &&
+                  isParticipantUnpaid(paymentType, actionMenuParticipant)
+                    ? PARTICIPANT_UNPAID_TOOLTIP
+                    : undefined
+                }
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (actionMenuParticipant) {
+                  if (
+                    actionMenuParticipant &&
+                    canRescheduleParticipant(actionMenuParticipant)
+                  ) {
                     openRescheduleFor(actionMenuParticipant);
                   }
                 }}
-                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <RefreshCw className="w-4 h-4" />
                 Reschedule
@@ -967,20 +1016,32 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
                 <ClipboardList className="w-4 h-4" />
                 Questionnaires
               </button>
-              {canBookParticipant(selectedParticipant) && (
+              {showBookParticipantAction(selectedParticipant) && (
                 <button
                   type="button"
                   onClick={openBookModal}
-                  className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+                  disabled={!canBookParticipant(selectedParticipant)}
+                  title={
+                    selectedParticipant && isParticipantUnpaid(paymentType, selectedParticipant)
+                      ? PARTICIPANT_UNPAID_TOOLTIP
+                      : undefined
+                  }
+                  className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Book
                 </button>
               )}
-              {canRescheduleParticipant(selectedParticipant) && (
+              {showRescheduleParticipantAction(selectedParticipant) && (
                 <button
                   type="button"
                   onClick={() => openRescheduleFor(selectedParticipant)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                  disabled={!canRescheduleParticipant(selectedParticipant)}
+                  title={
+                    selectedParticipant && isParticipantUnpaid(paymentType, selectedParticipant)
+                      ? PARTICIPANT_UNPAID_TOOLTIP
+                      : undefined
+                  }
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Reschedule
@@ -1223,6 +1284,7 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
           engagementId={engId}
           participant={selectedParticipant}
           diagnosticProvider={engagement?.diagnostic_provider}
+          paymentType={paymentType}
           onBooked={(bid) => {
             const userId = selectedParticipant.user_id;
             setParticipants((prev) =>
@@ -1249,6 +1311,7 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
           engagementId={engId}
           participant={selectedParticipant}
           diagnosticProvider={engagement?.diagnostic_provider}
+          paymentType={paymentType}
           onRescheduled={(result) => {
             const userId = selectedParticipant.user_id;
             setParticipants((prev) =>

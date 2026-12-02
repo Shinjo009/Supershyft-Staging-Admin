@@ -53,8 +53,30 @@ import {
 } from "./metsightsProGate";
 
 import { OpsLegend } from "./engagementOpsQuestionnaireUi";
+import {
+  filterUserIdsByPayment,
+  isParticipantUnpaid,
+  paymentSkipSummaryLine,
+} from "../../lib/participantPaid";
+import type { Participant } from "../../lib/api";
 
 const RELOAD_BLOOD_CHUNK_SIZE = 10;
+
+async function fetchAllEngagementParticipants(engagementId: number): Promise<Participant[]> {
+  const limit = 100;
+  let page = 1;
+  const all: Participant[] = [];
+  let total = 0;
+  do {
+    const res = await participantsApi.byEngagementId(engagementId, { page, limit });
+    const chunk = res.data.data ?? [];
+    total = Number(res.data.meta?.total ?? chunk.length);
+    all.push(...chunk);
+    page += 1;
+    if (chunk.length === 0) break;
+  } while (all.length < total);
+  return all;
+}
 
 function chunkUserIds(ids: number[], size: number): number[][] {
   const chunks: number[][] = [];
@@ -197,6 +219,8 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
   const [reloadProviderBloodResult, setReloadProviderBloodResult] =
     useState<ReloadProviderBloodParametersResult | null>(null);
   const [reloadProviderBloodError, setReloadProviderBloodError] = useState<string | null>(null);
+  const [reloadProviderBloodPaymentSkipped, setReloadProviderBloodPaymentSkipped] = useState(0);
+  const [pushPaymentSkipped, setPushPaymentSkipped] = useState(0);
   const [createProfilesOpen, setCreateProfilesOpen] = useState(false);
   const [creatingProfiles, setCreatingProfiles] = useState(false);
   const [createProfilesMode, setCreateProfilesMode] = useState<"enrol_force" | "enrol" | "profile">("profile");
@@ -354,13 +378,20 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
     setPushResult(null);
     setPushError(null);
     setPushProgress(null);
+    setPushPaymentSkipped(0);
     try {
+      const participants = await fetchAllEngagementParticipants(engagement.engagement_id);
+      const paidByUserId = new Map(participants.map((p) => [p.user_id, p.paid]));
       const instances = await fetchInstancesForPush({
         engagementId: engagement.engagement_id,
         packageId: pushConfirmPkg.package_id,
       });
+      const eligibleInstances = instances.filter(
+        (inst) => !isParticipantUnpaid(engagement.payment_type, { paid: paidByUserId.get(inst.user_id) })
+      );
+      setPushPaymentSkipped(instances.length - eligibleInstances.length);
 
-      if (instances.length === 0) {
+      if (eligibleInstances.length === 0) {
         setPushResult({ pushed: 0, skipped: 0, errors: 0 });
         return;
       }
@@ -369,7 +400,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         engagementId: engagement.engagement_id,
         packageId: pushConfirmPkg.package_id,
         categories: pushSelectedCategories,
-        instances,
+        instances: eligibleInstances,
         onProgress: setPushProgress,
       });
 
@@ -489,9 +520,18 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
     setReloadProviderBloodResult(null);
     setReloadProviderBloodError(null);
     setReloadProviderBloodProgress(null);
+    setReloadProviderBloodPaymentSkipped(0);
     try {
       const idsRes = await participantsApi.ids(engagement.engagement_id);
       const userIds = idsRes.data.data?.user_ids ?? [];
+      const participants = await fetchAllEngagementParticipants(engagement.engagement_id);
+      const paidByUserId = new Map(participants.map((p) => [p.user_id, p.paid]));
+      const { eligibleUserIds, skippedCount } = filterUserIdsByPayment(
+        engagement.payment_type,
+        userIds,
+        paidByUserId
+      );
+      setReloadProviderBloodPaymentSkipped(skippedCount);
       if (userIds.length === 0) {
         setReloadProviderBloodResult({
           engagement_id: engagement.engagement_id,
@@ -502,9 +542,19 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         });
         return;
       }
+      if (eligibleUserIds.length === 0) {
+        setReloadProviderBloodResult({
+          engagement_id: engagement.engagement_id,
+          reloaded: 0,
+          skipped: 0,
+          failed: 0,
+          details: [],
+        });
+        return;
+      }
 
-      setReloadProviderBloodProgress({ current: 0, total: userIds.length });
-      const chunks = chunkUserIds(userIds, RELOAD_BLOOD_CHUNK_SIZE);
+      setReloadProviderBloodProgress({ current: 0, total: eligibleUserIds.length });
+      const chunks = chunkUserIds(eligibleUserIds, RELOAD_BLOOD_CHUNK_SIZE);
       const chunkResults: ReloadProviderBloodParametersResult[] = [];
       let completed = 0;
       for (const chunk of chunks) {
@@ -513,7 +563,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         });
         chunkResults.push(res.data.data);
         completed += chunk.length;
-        setReloadProviderBloodProgress({ current: completed, total: userIds.length });
+        setReloadProviderBloodProgress({ current: completed, total: eligibleUserIds.length });
       }
       setReloadProviderBloodResult(mergeReloadProviderBloodResults(chunkResults));
       onEngagementUpdated?.();
@@ -1460,6 +1510,9 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           {pushResult && (
             <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs space-y-1">
               <div className="text-emerald-700">Pushed: {pushResult.pushed}</div>
+              {paymentSkipSummaryLine(pushPaymentSkipped) && (
+                <div className="text-amber-800">{paymentSkipSummaryLine(pushPaymentSkipped)}</div>
+              )}
               <div className="text-zinc-500">Skipped (no answers / no Metsights record): {pushResult.skipped}</div>
               {pushResult.errors > 0 && (
                 <div className="text-red-600">Errors: {pushResult.errors}</div>
@@ -1661,6 +1714,11 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           {reloadProviderBloodResult && (
             <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs space-y-1">
               <div className="text-emerald-700">Reloaded: {reloadProviderBloodResult.reloaded}</div>
+              {paymentSkipSummaryLine(reloadProviderBloodPaymentSkipped) && (
+                <div className="text-amber-800">
+                  {paymentSkipSummaryLine(reloadProviderBloodPaymentSkipped)}
+                </div>
+              )}
               <div className="text-zinc-500">Skipped: {reloadProviderBloodResult.skipped}</div>
               {reloadProviderBloodResult.failed > 0 && (
                 <div className="text-red-600">Failed: {reloadProviderBloodResult.failed}</div>

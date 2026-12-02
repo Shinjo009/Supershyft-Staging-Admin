@@ -133,6 +133,22 @@ describe("wizardRecipientOptionsForEvent", () => {
     expect(opts).toContain("payload");
     expect(opts).not.toContain("members");
   });
+
+  it("includes tech department for platform emergency event", () => {
+    const emergencyEvent: CatalogEventItem = {
+      code: "system.emergency",
+      name: "Emergency alert",
+      status: "current",
+      variable_groups: ["emergency", "error"],
+      variable_fields: ["emergency.title"],
+      default_recipients: ["departments.ops", "departments.tech"],
+      trigger_notes: "Internal",
+      legacy_event_code: null,
+    };
+    const opts = wizardRecipientOptionsForEvent(emergencyEvent, "departments.ops");
+    expect(opts).toContain("departments.tech");
+    expect(opts).toContain("departments.ops");
+  });
 });
 
 describe("formatBindingEmitConditionLabel", () => {

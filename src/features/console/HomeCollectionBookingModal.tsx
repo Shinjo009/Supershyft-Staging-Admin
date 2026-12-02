@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Loader2, CheckCircle2, MapPin, Calendar, Lock, Package } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import { consoleApi, getApiError, type Participant } from "../../lib/api";
+import { isParticipantUnpaid, PARTICIPANT_UNPAID_TOOLTIP } from "../../lib/participantPaid";
 import { usePermissions } from "../../contexts/PermissionContext";
 import {
   diagnosticProviderLabel,
@@ -16,6 +17,7 @@ interface Props {
   engagementId: number;
   participant: Participant;
   diagnosticProvider?: string | null;
+  paymentType?: string | null;
   onBooked: (bookingId: string) => void;
 }
 
@@ -45,6 +47,7 @@ export function HomeCollectionBookingModal({
   engagementId,
   participant,
   diagnosticProvider,
+  paymentType,
   onBooked,
 }: Props) {
   const { canEditTask } = usePermissions();
@@ -74,8 +77,10 @@ export function HomeCollectionBookingModal({
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [partnerNotes, setPartnerNotes] = useState("");
   const orangeHealth = isOrangeHealthProvider(diagnosticProvider);
+  const paymentBlocked = isParticipantUnpaid(paymentType, participant);
 
   const handleCheckServiceability = async () => {
+    if (paymentBlocked) return;
     if (!addressLine.trim()) { setStep1Error("Address is required."); return; }
     if (!city.trim()) { setStep1Error("City is required."); return; }
     if (!pincode.trim()) { setStep1Error("Pincode is required."); return; }
@@ -170,6 +175,25 @@ export function HomeCollectionBookingModal({
     setPartnerNotes("");
     onClose();
   };
+
+  if (paymentBlocked) {
+    return (
+      <Modal open={open && mayEditConsole} onClose={handleClose} title="Home Collection Booking" maxWidthClassName="max-w-xl">
+        <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          {PARTICIPANT_UNPAID_TOOLTIP}
+        </p>
+        <div className="flex justify-end pt-4">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="px-4 py-2 rounded-lg border border-zinc-300 text-sm text-zinc-700 hover:bg-zinc-50"
+          >
+            Close
+          </button>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal open={open && mayEditConsole} onClose={handleClose} title="Home Collection Booking" maxWidthClassName="max-w-xl">

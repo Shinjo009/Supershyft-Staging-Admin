@@ -3,6 +3,7 @@ import {
   engagementNotificationToBindingItem,
   pickEngagementBindingById,
 } from "./engagementNotificationBindings";
+import { PARTICIPANT_UNPAID_TOOLTIP } from "./participantPaid";
 import { authStorage, loginPathWithRedirect } from "./authStorage";
 import type {
   EmployeeRole,
@@ -244,6 +245,9 @@ export function getApiErrorDetails(
           ? d.barcode.trim()
           : undefined;
       let message = d.message || "Request failed";
+      if (d.error_code === "PAYMENT_REQUIRED") {
+        message = PARTICIPANT_UNPAID_TOOLTIP;
+      }
       if (questionId != null) {
         message = `${message} (question_id=${questionId})`;
       }
@@ -4050,6 +4054,7 @@ export interface ConsoleEngagementListItem {
   participant_count?: number | null;
   blood_collection_type?: string | null;
   diagnostic_provider?: string | null;
+  payment_type?: EngagementPaymentType | string | null;
   booking_readiness?: ConsoleBookingReadiness;
 }
 
@@ -5812,12 +5817,19 @@ export interface PayloadContactFieldItem {
   group: string;
 }
 
+export interface CatalogVariableFieldMeta {
+  path: string;
+  label: string;
+  description?: string;
+}
+
 export interface CatalogEventItem {
   code: string;
   name: string;
   status: string;
   variable_groups: string[];
   variable_fields: string[];
+  variable_field_meta?: CatalogVariableFieldMeta[];
   default_recipients: string[];
   trigger_notes: string;
   legacy_event_code: string | null;

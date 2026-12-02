@@ -10,6 +10,7 @@ import {
   relationHelpText,
   relationPlainLabel,
 } from "../../lib/bloodCollectionsSummary";
+import { PARTICIPANT_UNPAID_TOOLTIP } from "../../lib/participantPaid";
 
 type FormState = {
   relation: ParticipantBloodBooking["relation"];
@@ -73,6 +74,7 @@ export function ParticipantBloodCollectionsDrawer({
   userId,
   bookings,
   onChanged,
+  readOnly = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -81,6 +83,7 @@ export function ParticipantBloodCollectionsDrawer({
   userId: number;
   bookings: ParticipantBloodBooking[];
   onChanged: () => void;
+  readOnly?: boolean;
 }) {
   const [editingId, setEditingId] = useState<number | "new" | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
@@ -95,12 +98,14 @@ export function ParticipantBloodCollectionsDrawer({
   if (!open) return null;
 
   const startEdit = (b: ParticipantBloodBooking) => {
+    if (readOnly) return;
     setEditingId(b.id ?? null);
     setForm(bookingToForm(b));
     setError(null);
   };
 
   const startAdd = () => {
+    if (readOnly) return;
     setEditingId("new");
     setForm(emptyForm());
     setError(null);
@@ -113,6 +118,7 @@ export function ParticipantBloodCollectionsDrawer({
   };
 
   const save = async () => {
+    if (readOnly) return;
     setSaving(true);
     setError(null);
     try {
@@ -132,6 +138,7 @@ export function ParticipantBloodCollectionsDrawer({
   };
 
   const remove = async (b: ParticipantBloodBooking) => {
+    if (readOnly) return;
     if (b.id == null) return;
     const hasLab = b.has_blood_parameters || b.diagnostic_report_url;
     const msg = hasLab
@@ -186,6 +193,13 @@ export function ParticipantBloodCollectionsDrawer({
           {collectionsStoryLine(bookings)}
         </div>
 
+        {readOnly && (
+          <p className="mx-4 mt-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            {PARTICIPANT_UNPAID_TOOLTIP}
+          </p>
+        )}
+
+        {!readOnly && (
         <div className="px-4 py-2 flex gap-2 border-b border-zinc-100">
           <button
             type="button"
@@ -197,6 +211,7 @@ export function ParticipantBloodCollectionsDrawer({
             Add collection
           </button>
         </div>
+        )}
 
         {error && (
           <p className="mx-4 mt-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
@@ -348,7 +363,7 @@ export function ParticipantBloodCollectionsDrawer({
                       </span>
                     )}
                   </div>
-                  {b.id != null && editingId === null && (
+                  {!readOnly && b.id != null && editingId === null && (
                     <div className="flex gap-1 shrink-0">
                       <button
                         type="button"

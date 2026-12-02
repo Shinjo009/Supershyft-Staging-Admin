@@ -268,6 +268,18 @@ export function NotificationBindingWizard() {
     [selectedEvent, recipientType, prefilledRecipient]
   );
 
+  const variableFieldMeta = useMemo(() => {
+    const rows = selectedEvent?.variable_field_meta;
+    if (!rows?.length) return undefined;
+    const map: Record<string, { label?: string; description?: string }> = {};
+    for (const row of rows) {
+      const path = row.path?.trim();
+      if (!path) continue;
+      map[path] = { label: row.label, description: row.description };
+    }
+    return map;
+  }, [selectedEvent?.variable_field_meta]);
+
   const templateVariableHint = useMemo(() => {
     const base =
       "Click a pill to insert at the cursor in the focused field, or drag onto a field.";
@@ -1139,6 +1151,7 @@ export function NotificationBindingWizard() {
                           fields={headerInsertFields}
                           legend=""
                           hint={templateVariableHint}
+                          fieldMeta={variableFieldMeta}
                           onInsert={handleTemplateVariableInsert}
                         />
                       </details>
@@ -1217,6 +1230,7 @@ export function NotificationBindingWizard() {
                           fields={variableFields}
                           legend=""
                           hint={templateVariableHint}
+                          fieldMeta={variableFieldMeta}
                           onInsert={handleTemplateVariableInsert}
                         />
                       </details>

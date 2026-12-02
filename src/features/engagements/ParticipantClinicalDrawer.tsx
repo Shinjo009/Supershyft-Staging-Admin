@@ -15,6 +15,7 @@ import {
   ReportUrlCell,
   resolveParticipantBloodReportUrl,
 } from "./participantRosterUi";
+import { isParticipantUnpaid, PARTICIPANT_UNPAID_TOOLTIP } from "../../lib/participantPaid";
 
 type Tab = "blood" | "bio_ai" | "fitprint" | "questionnaires";
 
@@ -43,6 +44,7 @@ export function ParticipantClinicalDrawer({
   participant,
   questionnaireColumns,
   canClearClinicalData = false,
+  engagementPaymentType = null,
   onParticipantUpdated,
 }: {
   open: boolean;
@@ -54,6 +56,7 @@ export function ParticipantClinicalDrawer({
     supershyft: RosterQuestionnaireColumn[];
   };
   canClearClinicalData?: boolean;
+  engagementPaymentType?: string | null;
   onParticipantUpdated?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("blood");
@@ -157,6 +160,8 @@ export function ParticipantClinicalDrawer({
   };
 
   const activeParticipant = participant;
+  const serviceBlocked =
+    participant != null && isParticipantUnpaid(engagementPaymentType, participant);
   const bloodReportUrl = (() => {
     if (!activeParticipant) return null;
     if (snapshot?.blood.blood_report_url?.trim()) {
@@ -243,6 +248,11 @@ export function ParticipantClinicalDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-4 text-sm">
+          {serviceBlocked && (
+            <p className="mb-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {PARTICIPANT_UNPAID_TOOLTIP}
+            </p>
+          )}
           {loading && (
             <div className="flex items-center gap-2 text-zinc-500 py-8 justify-center">
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -270,7 +280,8 @@ export function ParticipantClinicalDrawer({
                 <div className="space-y-2">
                   <button
                     type="button"
-                    disabled={reloadingBlood || clearing}
+                    disabled={serviceBlocked || reloadingBlood || clearing}
+                    title={serviceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
                     onClick={() => void handleReloadBloodFromDiagnostic()}
                     className="text-xs text-sky-800 border border-sky-200 rounded px-2 py-1 hover:bg-sky-50 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
@@ -341,10 +352,12 @@ export function ParticipantClinicalDrawer({
                   onClearReportUrl={() => void handleClear("bio_ai", "report_url", "Bio AI report URL")}
                   onClearValues={() => void handleClear("bio_ai", "values", "Bio AI values")}
                   onRegenerate={
-                    isPermanentBioAiReportUrl(bioAiReportUrl)
+                    isPermanentBioAiReportUrl(bioAiReportUrl) && !serviceBlocked
                       ? () => void handleRegenerateBioAi()
                       : undefined
                   }
+                  regenerateDisabled={serviceBlocked}
+                  regenerateDisabledTitle={serviceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
                 />
               )}
               {hasBioValues && bioAiReports && (
@@ -431,6 +444,8 @@ function ClinicalAdminActions({
   onClearReportUrl,
   onClearValues,
   onRegenerate,
+  regenerateDisabled = false,
+  regenerateDisabledTitle,
 }: {
   clearing: boolean;
   hasReportUrl: boolean;
@@ -438,13 +453,16 @@ function ClinicalAdminActions({
   onClearReportUrl: () => void;
   onClearValues: () => void;
   onRegenerate?: () => void;
+  regenerateDisabled?: boolean;
+  regenerateDisabledTitle?: string;
 }) {
   return (
     <div className="flex flex-wrap gap-2 pt-1">
       {onRegenerate && (
         <button
           type="button"
-          disabled={clearing || !hasReportUrl}
+          disabled={regenerateDisabled || clearing || !hasReportUrl}
+          title={regenerateDisabled ? regenerateDisabledTitle : undefined}
           onClick={onRegenerate}
           className="text-xs text-sky-800 border border-sky-200 rounded px-2 py-1 hover:bg-sky-50 disabled:opacity-40 disabled:cursor-not-allowed"
         >

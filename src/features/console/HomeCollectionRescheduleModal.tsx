@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Loader2, CheckCircle2, MapPin, Calendar, Lock, RefreshCw } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import { consoleApi, getApiError, type Participant } from "../../lib/api";
+import { isParticipantUnpaid, PARTICIPANT_UNPAID_TOOLTIP } from "../../lib/participantPaid";
 import { usePermissions } from "../../contexts/PermissionContext";
 import {
   diagnosticProviderLabel,
@@ -16,6 +17,7 @@ interface Props {
   engagementId: number;
   participant: Participant;
   diagnosticProvider?: string | null;
+  paymentType?: string | null;
   onRescheduled: (result: {
     booking_id: string;
     engagement_date: string | null;
@@ -49,6 +51,7 @@ export function HomeCollectionRescheduleModal({
   engagementId,
   participant,
   diagnosticProvider,
+  paymentType,
   onRescheduled,
 }: Props) {
   const { canEditTask } = usePermissions();
@@ -79,8 +82,10 @@ export function HomeCollectionRescheduleModal({
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
 
   const [bookingId, setBookingId] = useState<string | null>(null);
+  const paymentBlocked = isParticipantUnpaid(paymentType, participant);
 
   const handleCheckServiceability = async () => {
+    if (paymentBlocked) return;
     if (!addressLine.trim()) {
       setStep1Error("Address is required.");
       return;
@@ -203,6 +208,30 @@ export function HomeCollectionRescheduleModal({
     setBookingId(null);
     onClose();
   };
+
+  if (paymentBlocked) {
+    return (
+      <Modal
+        open={open && mayEditConsole}
+        onClose={handleClose}
+        title="Reschedule Home Collection"
+        maxWidthClassName="max-w-xl"
+      >
+        <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          {PARTICIPANT_UNPAID_TOOLTIP}
+        </p>
+        <div className="flex justify-end pt-4">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="px-4 py-2 rounded-lg border border-zinc-300 text-sm text-zinc-700 hover:bg-zinc-50"
+          >
+            Close
+          </button>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal

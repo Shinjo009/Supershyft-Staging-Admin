@@ -73,6 +73,13 @@ import {
   RosterFitprintCells,
   RosterExpandToggle,
 } from "../../features/engagements/participantRosterUi";
+import {
+  isParticipantUnpaid,
+  partitionEligibleParticipants,
+  paymentSkipSummaryLine,
+  PARTICIPANT_UNPAID_TOOLTIP,
+} from "../../lib/participantPaid";
+import { ParticipantUnpaidBadge } from "./ParticipantUnpaidBadge";
 
 function parsePublicSlotDetail(raw: unknown): PublicSlotDetail | null {
   if (raw == null) return null;
@@ -956,6 +963,11 @@ export function ParticipantsModal({
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false);
   const [resolvingSelection, setResolvingSelection] = useState(false);
   const [notifyRecipients, setNotifyRecipients] = useState<Participant[]>([]);
+  const [notifyPaymentSkippedCount, setNotifyPaymentSkippedCount] = useState(0);
+  const [loadBloodPaymentSkipped, setLoadBloodPaymentSkipped] = useState(0);
+  const [loadBioaiPaymentSkipped, setLoadBioaiPaymentSkipped] = useState(0);
+  const [removeReportsPaymentSkipped, setRemoveReportsPaymentSkipped] = useState(0);
+  const [pushPaymentSkipped, setPushPaymentSkipped] = useState(0);
   const [exportParticipants, setExportParticipants] = useState<Participant[]>([]);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const bulkActionsRef = useRef<HTMLDivElement>(null);
@@ -1414,6 +1426,16 @@ export function ParticipantsModal({
     [participants, selectedUserIds]
   );
 
+  const selectedServicePartition = useMemo(
+    () => partitionEligibleParticipants(engagementPaymentType, selectedParticipants),
+    [engagementPaymentType, selectedParticipants]
+  );
+
+  const allSelectedServiceBlocked =
+    showPaidColumn &&
+    selectedCount > 0 &&
+    selectedServicePartition.eligible.length === 0;
+
   const participantFilterParams = useMemo(
     () => buildParticipantStatsParams(debouncedSearch, columnFilters),
     [debouncedSearch, columnFilters]
@@ -1817,7 +1839,7 @@ export function ParticipantsModal({
     const cellValue = consultationFieldValue(p, field);
     const want = consultationWant(cellValue);
 
-    if (isEditing && canEditConsultation) {
+    if (isEditing && canEditConsultation && !isParticipantUnpaid(engagementPaymentType, p)) {
       const loadingKey = `${p.user_id}:${field}`;
       const isLoading = consultationUpdateLoading === loadingKey;
 
@@ -1860,6 +1882,7 @@ export function ParticipantsModal({
       ? {
           engagement_id: source.engagementId,
           engagement_name: source.name ?? null,
+          payment_type: engagementPaymentType ?? undefined,
         }
       : null;
 
@@ -2001,7 +2024,9 @@ export function ParticipantsModal({
     try {
       const rows = await resolveSelectionForBulkAction();
       if (rows.length === 0) return;
-      setNotifyRecipients(rows);
+      const { eligible, skippedCount } = partitionEligibleParticipants(engagementPaymentType, rows);
+      setNotifyPaymentSkippedCount(skippedCount);
+      setNotifyRecipients(eligible);
       setNotifyOpen(true);
     } finally {
       setResolvingSelection(false);
@@ -2151,7 +2176,9 @@ export function ParticipantsModal({
 
   const handleLoadBloodReports = async () => {
     if (source.kind !== "engagement-id") return;
-    const userIds = Array.from(selectedUserIds);
+    const { eligible, skippedCount } = selectedServicePartition;
+    const userIds = eligible.map((p) => p.user_id);
+    setLoadBloodPaymentSkipped(skippedCount);
     if (userIds.length === 0) return;
 
     try {
@@ -2183,7 +2210,9 @@ export function ParticipantsModal({
 
   const handleLoadBioaiReports = async () => {
     if (source.kind !== "engagement-id") return;
-    const userIds = Array.from(selectedUserIds);
+    const { eligible, skippedCount } = selectedServicePartition;
+    const userIds = eligible.map((p) => p.user_id);
+    setLoadBioaiPaymentSkipped(skippedCount);
     if (userIds.length === 0) return;
 
     try {
@@ -2215,7 +2244,9 @@ export function ParticipantsModal({
 
   const handleRemoveReports = async () => {
     if (source.kind !== "engagement-id") return;
-    const userIds = Array.from(selectedUserIds);
+    const { eligible, skippedCount } = selectedServicePartition;
+    const userIds = eligible.map((p) => p.user_id);
+    setRemoveReportsPaymentSkipped(skippedCount);
     if (userIds.length === 0) return;
 
     try {
@@ -2301,11 +2332,14 @@ export function ParticipantsModal({
       setPushError(null);
       setPushResult(null);
       setPushProgress(null);
+      const { eligible, skippedCount } = selectedServicePartition;
+      setPushPaymentSkipped(skippedCount);
+      const eligibleUserIds = new Set(eligible.map((p) => p.user_id));
 
       const instances = await fetchInstancesForPush({
         engagementId: source.engagementId,
         packageId: pushSelectedPackage.package_id,
-        userIds: selectedUserIds,
+        userIds: eligibleUserIds,
       });
 
       if (instances.length === 0) {
@@ -2584,8 +2618,9 @@ export function ParticipantsModal({
                     <button
                       type="button"
                       onClick={handleOpenNotify}
-                      disabled={resolvingSelection}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      disabled={resolvingSelection || allSelectedServiceBlocked}
+                      title={allSelectedServiceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Bell className="w-4 h-4" />
                       Send notification
@@ -2601,8 +2636,9 @@ export function ParticipantsModal({
                         setLoadBloodOpen(true);
                         setBulkActionsOpen(false);
                       }}
-                      disabled={bulkActionBusy}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      disabled={bulkActionBusy || allSelectedServiceBlocked}
+                      title={allSelectedServiceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <TestTubes className="w-4 h-4" />
                       Load blood reports
@@ -2618,8 +2654,9 @@ export function ParticipantsModal({
                         setLoadBioaiOpen(true);
                         setBulkActionsOpen(false);
                       }}
-                      disabled={bulkActionBusy}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      disabled={bulkActionBusy || allSelectedServiceBlocked}
+                      title={allSelectedServiceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Brain className="w-4 h-4" />
                       Load BioAI reports
@@ -2635,8 +2672,9 @@ export function ParticipantsModal({
                         setPushAnswersOpen(true);
                         setBulkActionsOpen(false);
                       }}
-                      disabled={bulkActionBusy}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                      disabled={bulkActionBusy || allSelectedServiceBlocked}
+                      title={allSelectedServiceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Send className="w-4 h-4" />
                       Push answers
@@ -2654,8 +2692,9 @@ export function ParticipantsModal({
                           setRemoveReportsOpen(true);
                           setBulkActionsOpen(false);
                         }}
-                        disabled={bulkActionBusy}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        disabled={bulkActionBusy || allSelectedServiceBlocked}
+                        title={allSelectedServiceBlocked ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <FileX className="w-4 h-4" />
                         Remove Reports
@@ -3117,12 +3156,16 @@ export function ParticipantsModal({
                     const draftSlot = scheduleDraft
                       ? scheduleDraft.slot_start_time
                       : normalizeSlotToHhmm(p.slot_start_time);
+                    const rowUnpaid = isParticipantUnpaid(engagementPaymentType, p);
+                    const rowCanEditSchedule = canEditSchedule && !rowUnpaid;
+                    const rowCanEditBookingId = canEditBookingId && !rowUnpaid;
+                    const rowCanEditCollectedAt = canEditCollectedAt && !rowUnpaid;
                     const showDateEditor =
-                      (engagementDateEditMode && canEditSchedule) || Boolean(scheduleDraft);
+                      (engagementDateEditMode && rowCanEditSchedule) || Boolean(scheduleDraft);
                     const showCabinEditor =
-                      (bloodCollectionCabinEditMode && canEditSchedule) || Boolean(scheduleDraft);
+                      (bloodCollectionCabinEditMode && rowCanEditSchedule) || Boolean(scheduleDraft);
                     const showSlotEditor =
-                      (slotStartTimeEditMode && canEditSchedule) ||
+                      (slotStartTimeEditMode && rowCanEditSchedule) ||
                       Boolean(scheduleDraft?.blood_collection_cabin);
                     const rosterExpanded = expandedRosterUserIds.has(p.user_id);
                     return (
@@ -3163,8 +3206,9 @@ export function ParticipantsModal({
                               : ""
                           }`}
                         >
-                          <div className="font-medium leading-tight whitespace-nowrap">
+                          <div className="font-medium leading-tight whitespace-nowrap inline-flex items-center flex-wrap gap-1">
                             {fullName(p)}
+                            {showPaidColumn && rowUnpaid && <ParticipantUnpaidBadge />}
                           </div>
                           {compactRoster && (
                             <div className="text-xs text-zinc-500 mt-0.5 space-y-0.5">
@@ -3175,10 +3219,12 @@ export function ParticipantsModal({
                           {isPage && source.kind === "engagement-id" && (
                             <button
                               type="button"
-                              className="mt-1 text-xs font-medium text-sky-700 hover:underline"
+                              className="mt-1 text-xs font-medium text-sky-700 hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
+                              disabled={rowUnpaid}
+                              title={rowUnpaid ? PARTICIPANT_UNPAID_TOOLTIP : undefined}
                               onClick={(ev) => {
                                 ev.stopPropagation();
-                                setClinicalDrawerParticipant(p);
+                                if (!rowUnpaid) setClinicalDrawerParticipant(p);
                               }}
                             >
                               Clinical details
@@ -3233,10 +3279,10 @@ export function ParticipantsModal({
                         <td
                           className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap"
                           onClick={(ev) => {
-                            if (bookingIdEditMode && canEditBookingId) ev.stopPropagation();
+                            if (bookingIdEditMode && rowCanEditBookingId) ev.stopPropagation();
                           }}
                         >
-                          {bookingIdEditMode && canEditBookingId ? (
+                          {bookingIdEditMode && rowCanEditBookingId ? (
                             <input
                               key={`${p.user_id}-${p.booking_id ?? ""}`}
                               type="text"
@@ -3262,10 +3308,10 @@ export function ParticipantsModal({
                         <td
                           className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap"
                           onClick={(ev) => {
-                            if (collectedAtEditMode && canEditCollectedAt) ev.stopPropagation();
+                            if (collectedAtEditMode && rowCanEditCollectedAt) ev.stopPropagation();
                           }}
                         >
-                          {collectedAtEditMode && canEditCollectedAt ? (
+                          {collectedAtEditMode && rowCanEditCollectedAt ? (
                             <input
                               key={`${p.user_id}-${pickCurrentBloodBooking(p.blood_bookings ?? [])?.collected_at ?? ""}`}
                               type="datetime-local"
@@ -3297,7 +3343,11 @@ export function ParticipantsModal({
                         >
                           <button
                             type="button"
-                            title={summarizeBloodCollections(p.blood_bookings ?? []).hint}
+                            title={
+                              rowUnpaid
+                                ? PARTICIPANT_UNPAID_TOOLTIP
+                                : summarizeBloodCollections(p.blood_bookings ?? []).hint
+                            }
                             className="text-sm text-left text-zinc-800 underline decoration-zinc-300 hover:decoration-zinc-800 max-w-[140px]"
                             onClick={() => setCollectionsDrawerParticipant(p)}
                           >
@@ -3307,10 +3357,10 @@ export function ParticipantsModal({
                         <td
                           className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap"
                           onClick={(ev) => {
-                            if (showDateEditor && canEditSchedule) ev.stopPropagation();
+                            if (showDateEditor && rowCanEditSchedule) ev.stopPropagation();
                           }}
                         >
-                          {showDateEditor && canEditSchedule ? (
+                          {showDateEditor && rowCanEditSchedule ? (
                             <select
                               value={draftDate}
                               disabled={scheduleUpdateLoading === p.user_id}
@@ -3338,10 +3388,10 @@ export function ParticipantsModal({
                         <td
                           className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap"
                           onClick={(ev) => {
-                            if (showSlotEditor && canEditSchedule) ev.stopPropagation();
+                            if (showSlotEditor && rowCanEditSchedule) ev.stopPropagation();
                           }}
                         >
-                          {showSlotEditor && canEditSchedule ? (
+                          {showSlotEditor && rowCanEditSchedule ? (
                             <select
                               value={draftSlot}
                               disabled={
@@ -3383,10 +3433,10 @@ export function ParticipantsModal({
                         <td
                           className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap"
                           onClick={(ev) => {
-                            if (showCabinEditor && canEditSchedule) ev.stopPropagation();
+                            if (showCabinEditor && rowCanEditSchedule) ev.stopPropagation();
                           }}
                         >
-                          {showCabinEditor && canEditSchedule ? (
+                          {showCabinEditor && rowCanEditSchedule ? (
                             <select
                               value={draftCabin}
                               disabled={scheduleUpdateLoading === p.user_id || !draftDate}
@@ -3569,7 +3619,14 @@ export function ParticipantsModal({
           open={notifyOpen}
           onClose={() => setNotifyOpen(false)}
           engagement={engagementForNotify}
-          scopedRecipients={notifyRecipients.length > 0 ? notifyRecipients : selectedParticipants}
+          scopedRecipients={
+            notifyRecipients.length > 0 ? notifyRecipients : selectedServicePartition.eligible
+          }
+          scopedPaymentSkippedCount={
+            notifyRecipients.length > 0
+              ? notifyPaymentSkippedCount
+              : selectedServicePartition.skippedCount
+          }
         />
       )}
 
@@ -3648,6 +3705,11 @@ export function ParticipantsModal({
 
             {loadBloodResult && (
               <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-sm space-y-2">
+                {paymentSkipSummaryLine(loadBloodPaymentSkipped) && (
+                  <p className="text-xs text-amber-800">
+                    {paymentSkipSummaryLine(loadBloodPaymentSkipped)}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div>
                     <span className="text-zinc-500">Loaded:</span>{" "}
@@ -3794,6 +3856,11 @@ export function ParticipantsModal({
 
             {loadBioaiResult && (
               <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-sm space-y-2">
+                {paymentSkipSummaryLine(loadBioaiPaymentSkipped) && (
+                  <p className="text-xs text-amber-800">
+                    {paymentSkipSummaryLine(loadBioaiPaymentSkipped)}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div>
                     <span className="text-zinc-500">Loaded:</span>{" "}
@@ -3936,6 +4003,11 @@ export function ParticipantsModal({
 
             {removeReportsResult && (
               <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-sm space-y-2">
+                {paymentSkipSummaryLine(removeReportsPaymentSkipped) && (
+                  <p className="text-xs text-amber-800">
+                    {paymentSkipSummaryLine(removeReportsPaymentSkipped)}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div>
                     <span className="text-zinc-500">Reports removed:</span>{" "}
@@ -4125,6 +4197,9 @@ export function ParticipantsModal({
 
             {pushResult && (
               <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs space-y-1">
+                {paymentSkipSummaryLine(pushPaymentSkipped) && (
+                  <div className="text-amber-800">{paymentSkipSummaryLine(pushPaymentSkipped)}</div>
+                )}
                 <div className="text-emerald-700">Pushed: {pushResult.pushed}</div>
                 <div className="text-zinc-500">
                   Skipped (no answers / no Metsights record): {pushResult.skipped}
@@ -4344,6 +4419,7 @@ export function ParticipantsModal({
           onChanged={async () => {
             await fetchParticipants();
           }}
+          readOnly={isParticipantUnpaid(engagementPaymentType, collectionsDrawerParticipant)}
         />
       )}
 
@@ -4355,6 +4431,7 @@ export function ParticipantsModal({
           participant={clinicalDrawerParticipant}
           questionnaireColumns={questionnaireColumns}
           canClearClinicalData={canClearClinicalData}
+          engagementPaymentType={engagementPaymentType}
           onParticipantUpdated={() => {
             void fetchParticipants();
           }}

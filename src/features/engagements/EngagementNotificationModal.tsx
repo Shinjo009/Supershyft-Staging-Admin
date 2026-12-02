@@ -11,6 +11,10 @@ import {
   type SessionDetailsPayload,
   getApiError,
 } from "../../lib/api";
+import {
+  partitionEligibleParticipants,
+  paymentSkipSummaryLine,
+} from "../../lib/participantPaid";
 
 async function fetchParticipantCacheForSend(
   engagementId: number,
@@ -120,12 +124,30 @@ function sessionDetailsFromParticipantConsultations(
   return best;
 }
 
+async function fetchAllEngagementParticipants(engagementId: number): Promise<Participant[]> {
+  const limit = 100;
+  let page = 1;
+  const all: Participant[] = [];
+  let total = 0;
+  do {
+    const res = await participantsApi.byEngagementId(engagementId, { page, limit });
+    const chunk = res.data.data ?? [];
+    total = Number(res.data.meta?.total ?? chunk.length);
+    all.push(...chunk);
+    page += 1;
+    if (chunk.length === 0) break;
+  } while (all.length < total);
+  return all;
+}
+
 export interface EngagementNotificationModalProps {
   open: boolean;
   onClose: () => void;
   engagement: Engagement | null;
   /** When set, notifications are limited to these participants (e.g. from Participants modal selection). */
   scopedRecipients?: Participant[];
+  /** When scoped, number of selected participants skipped for unpaid payment. */
+  scopedPaymentSkippedCount?: number;
 }
 
 export function EngagementNotificationModal({
@@ -133,6 +155,7 @@ export function EngagementNotificationModal({
   onClose,
   engagement,
   scopedRecipients,
+  scopedPaymentSkippedCount = 0,
 }: EngagementNotificationModalProps) {
   const [services, setServices] = useState<NotificationServiceItem[]>([]);
   const [servicesLoading, setServicesLoading] = useState(false);
@@ -155,6 +178,7 @@ export function EngagementNotificationModal({
   const [success, setSuccess] = useState<string | null>(null);
 
   const [externalLink, setExternalLink] = useState("");
+  const [paymentSkippedCount, setPaymentSkippedCount] = useState(0);
 
   const selectedService = useMemo(
     () => services.find((s) => s.service_key === serviceKey) ?? null,
@@ -184,6 +208,8 @@ export function EngagementNotificationModal({
     if (!engagement) return;
     if (scopedRecipients != null) {
       setRecipients(scopedRecipients);
+      setPaymentSkippedCount(scopedPaymentSkippedCount);
+      setRecipientUserIds(scopedRecipients.map((p) => p.user_id));
       setRecipientsLoaded(true);
       setRecipientsLoading(false);
       setRecipientsError(null);
@@ -193,20 +219,14 @@ export function EngagementNotificationModal({
     setRecipientsLoading(true);
     setRecipientsError(null);
     try {
-      const idsRes = await participantsApi.ids(engagement.engagement_id);
-      const userIds = idsRes.data.data?.user_ids ?? [];
-      setRecipientUserIds(userIds);
-      if (userIds.length === 0) {
-        setRecipients([]);
-        setRecipientsLoaded(true);
-        return;
-      }
-
-      const pageRes = await participantsApi.byEngagementId(engagement.engagement_id, {
-        page: 1,
-        limit: 100,
-      });
-      setRecipients(pageRes.data.data ?? []);
+      const all = await fetchAllEngagementParticipants(engagement.engagement_id);
+      const { eligible, skippedCount } = partitionEligibleParticipants(
+        engagement.payment_type,
+        all
+      );
+      setPaymentSkippedCount(skippedCount);
+      setRecipientUserIds(eligible.map((p) => p.user_id));
+      setRecipients(eligible);
       setRecipientsLoaded(true);
     } catch (err) {
       setRecipients([]);
@@ -216,7 +236,7 @@ export function EngagementNotificationModal({
     } finally {
       setRecipientsLoading(false);
     }
-  }, [engagement, scopedRecipients]);
+  }, [engagement, scopedRecipients, scopedPaymentSkippedCount]);
 
   const loadNotified = useCallback(async () => {
     if (!engagement || !serviceKey) {
@@ -247,6 +267,7 @@ export function EngagementNotificationModal({
     setRecipientUserIds([]);
     setRecipientsLoaded(false);
     setRecipientsError(null);
+    setPaymentSkippedCount(0);
 
     setServicesLoading(true);
     notificationsApi
@@ -425,7 +446,14 @@ export function EngagementNotificationModal({
         )}
 
         {!recipientsLoading && !recipientsError && engagement && (
-          <p className="text-xs text-zinc-500">{scopeHint}</p>
+          <p className="text-xs text-zinc-500">
+            {scopeHint}
+            {paymentSkipSummaryLine(paymentSkippedCount) ? (
+              <span className="block text-amber-800 mt-1">
+                {paymentSkipSummaryLine(paymentSkippedCount)}
+              </span>
+            ) : null}
+          </p>
         )}
 
         {serviceKey && !recipientsLoading && totalRecipients > 0 && (
