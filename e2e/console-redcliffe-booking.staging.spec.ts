@@ -20,7 +20,7 @@ test.describe("staging redcliffe home collection", () => {
 
     await page.goto("/login");
     await page.getByLabel("Phone number").fill(phone);
-    await page.getByRole("button", { name: "Send OTP" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
 
     await page.getByLabel("Verification code").fill(otp);
     await page.getByRole("button", { name: "Verify & Sign in" }).click();
@@ -36,7 +36,9 @@ test.describe("staging redcliffe home collection", () => {
 
     await expect(page.getByRole("heading", { name: "Home Collection Booking" })).toBeVisible();
 
-    await page.getByPlaceholder("Enter full address").fill("Mumbai 400069");
+    await page
+      .getByPlaceholder("Enter full address")
+      .fill("1705, A wing, Building no 4, Pearl heaven, MIDC, Andheri east, 400069");
     await page.getByPlaceholder("City").fill("Mumbai");
     await page.getByPlaceholder("Pincode").fill("400069");
     await page.getByRole("button", { name: "Check Availability" }).click();
