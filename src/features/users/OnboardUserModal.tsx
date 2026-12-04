@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, Loader2, UserRound } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import { UserSearchPicker } from "../../shared/ui/UserSearchPicker";
 import { getTypeConfig } from "../engagements/engagementTypeConfig";
+import {
+  COMPLEMENTARY_CONSULTATION_ONBOARD_HINT,
+  isNonConsultationDiagnosticJourney,
+  packageHasComplementaryConsultation,
+} from "../settings/settingsUtils";
 import { validateNewAccountAge } from "./userAgeValidation";
 import {
   diagnosticPackagesApi,
@@ -151,6 +156,15 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
   const needsConsultation = typeConfig.needsConsultation;
   const isCreate = mode === "create";
   const resolvedExistingUserId = pickedUserId ?? (mode === "existing" ? userId : null);
+
+  const selectedDiagnosticHasComplementary = useMemo(() => {
+    if (!isNonConsultationDiagnosticJourney(engagementType)) return false;
+    if (diagnosticPackageId === "" || Number(diagnosticPackageId) <= 0) return false;
+    const pkg = diagnosticPackages.find(
+      (p) => p.diagnostic_package_id === Number(diagnosticPackageId)
+    );
+    return packageHasComplementaryConsultation(pkg?.complementary_consultation);
+  }, [engagementType, diagnosticPackageId, diagnosticPackages]);
 
   const applyEngagementType = useCallback(
     (
@@ -347,6 +361,10 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     if (needsDiagnostic) {
       if (diagnosticPackageId === "" || Number(diagnosticPackageId) <= 0) {
         setStep2Error("Diagnostic package is required.");
+        return false;
+      }
+      if (selectedDiagnosticHasComplementary) {
+        setStep2Error(COMPLEMENTARY_CONSULTATION_ONBOARD_HINT);
         return false;
       }
     }
@@ -850,6 +868,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                       onChange={(e) => {
                         const next = Number(e.target.value);
                         setDiagnosticPackageId(next > 0 ? next : "");
+                        setStep2Error(null);
                       }}
                       className={inputClass}
                     >
@@ -860,6 +879,11 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                         </option>
                       ))}
                     </select>
+                    {selectedDiagnosticHasComplementary ? (
+                      <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        {COMPLEMENTARY_CONSULTATION_ONBOARD_HINT}
+                      </p>
+                    ) : null}
                   </div>
                 )}
 

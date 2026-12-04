@@ -4,8 +4,11 @@ import { useSearchParams } from "react-router-dom";
 import { SettingsFormCard, SettingsSectionHeading, inputClass } from "./SettingsFormCard";
 import {
   BLOOD_COLLECTION_TYPE_OPTIONS,
+  COMPLEMENTARY_CONSULTATION_SETTINGS_HINT,
   buildDefaultsByType,
+  isNonConsultationDiagnosticJourney,
   labelAssessment,
+  packageHasComplementaryConsultation,
   type B2cDefaultsByType,
   emptyTypeDefaults,
 } from "./settingsUtils";
@@ -222,6 +225,55 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
     [diagnosticBootstrapOptions]
   );
 
+  const diagnosticComplementaryById = useMemo(() => {
+    const map = new Map<number, Record<string, boolean> | null | undefined>();
+    for (const group of diagnosticPackageGroups) {
+      map.set(group.diagnostic_package_id, group.complementary_consultation);
+    }
+    for (const opt of diagnosticBootstrapOptions) {
+      if (!map.has(opt.diagnostic_package_id) || map.get(opt.diagnostic_package_id) == null) {
+        map.set(opt.diagnostic_package_id, opt.complementary_consultation);
+      }
+    }
+    return map;
+  }, [diagnosticPackageGroups, diagnosticBootstrapOptions]);
+
+  const packageIdsHaveComplementary = useCallback(
+    (ids: Array<number | null | undefined>) =>
+      ids.some((id) => {
+        if (id == null || id <= 0) return false;
+        return packageHasComplementaryConsultation(diagnosticComplementaryById.get(id));
+      }),
+    [diagnosticComplementaryById]
+  );
+
+  const activeDiagnosticComplementaryConflict =
+    isNonConsultationDiagnosticJourney(activeEngagementType) &&
+    packageIdsHaveComplementary(
+      diagnosticSplitMode
+        ? [
+            activeDefaults.diagnostic_package_id_male,
+            activeDefaults.diagnostic_package_id_female,
+          ]
+        : [activeDefaults.diagnostic_package_id]
+    );
+
+  const defaultJourneyDefaults =
+    defaultsByType[defaultEngagementTypeCode] ?? emptyTypeDefaults();
+  const defaultJourneySplitMode =
+    (defaultJourneyDefaults.diagnostic_package_id_male ?? 0) > 0 ||
+    (defaultJourneyDefaults.diagnostic_package_id_female ?? 0) > 0;
+  const defaultJourneyComplementaryConflict =
+    isNonConsultationDiagnosticJourney(defaultEngagementTypeCode) &&
+    packageIdsHaveComplementary(
+      defaultJourneySplitMode
+        ? [
+            defaultJourneyDefaults.diagnostic_package_id_male,
+            defaultJourneyDefaults.diagnostic_package_id_female,
+          ]
+        : [defaultJourneyDefaults.diagnostic_package_id]
+    );
+
   const { activeStatus: proGateActiveStatus, keysByPackageId: proGateKeysByPackageId } =
     useB2cOnboardingProGateStatuses({
       engagementTypes: b2cEngagementTypes,
@@ -238,12 +290,15 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
   }, [activeProGate?.proGatePackageId, proGateKeysByPackageId]);
 
   const activeTypeSaveBlocked =
-    Boolean(activeProGate?.isProSelected && (activeProGate.loading || activeProGate.blocked));
-  const activeTypeSaveDisabledReason = activeProGate?.loading
-    ? "Checking diagnostic package for Metsights Pro requirements…"
-    : activeProGate?.blocked
-      ? "Choose MetSights Essentials or a diagnostic package with LH, FSH, and total testosterone."
-      : null;
+    Boolean(activeProGate?.isProSelected && (activeProGate.loading || activeProGate.blocked)) ||
+    activeDiagnosticComplementaryConflict;
+  const activeTypeSaveDisabledReason = activeDiagnosticComplementaryConflict
+    ? COMPLEMENTARY_CONSULTATION_SETTINGS_HINT
+    : activeProGate?.loading
+      ? "Checking diagnostic package for Metsights Pro requirements…"
+      : activeProGate?.blocked
+        ? "Choose MetSights Essentials or a diagnostic package with LH, FSH, and total testosterone."
+        : null;
 
   const activeFitPrintInvalid =
     activeDefaults.enroll_for_fitprint_full && !activeDefaults.create_profile_on_metsights;
@@ -394,6 +449,11 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
               </option>
             ))}
           </select>
+          {defaultJourneyComplementaryConflict ? (
+            <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {COMPLEMENTARY_CONSULTATION_SETTINGS_HINT}
+            </p>
+          ) : null}
         </div>
       </SettingsFormCard>
 
@@ -581,6 +641,11 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
                                 </div>
                               </div>
                             )}
+                            {activeDiagnosticComplementaryConflict ? (
+                              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                {COMPLEMENTARY_CONSULTATION_SETTINGS_HINT}
+                              </p>
+                            ) : null}
                           </div>
                         ) : null}
 

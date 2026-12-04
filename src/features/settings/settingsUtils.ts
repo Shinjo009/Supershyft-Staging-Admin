@@ -16,6 +16,25 @@ export function labelDiagnostic(p: DiagnosticPackageListItem) {
   return `${name} (#${p.diagnostic_package_id})`;
 }
 
+/** Journey types that must not pair with a diagnostic package that includes complementary consultations. */
+export function isNonConsultationDiagnosticJourney(typeCode: string): boolean {
+  const code = (typeCode || "").trim().toLowerCase();
+  return code === "bio_ai" || code === "blood_test";
+}
+
+export function packageHasComplementaryConsultation(
+  complementary: Record<string, boolean> | null | undefined
+): boolean {
+  if (!complementary || typeof complementary !== "object") return false;
+  return Object.values(complementary).some((value) => value === true);
+}
+
+export const COMPLEMENTARY_CONSULTATION_ONBOARD_HINT =
+  "Please select another diagnostic package because this package contains complementary consultation.";
+
+export const COMPLEMENTARY_CONSULTATION_SETTINGS_HINT =
+  "Please select another diagnostic package or change the default journey type because this package contains complementary consultation.";
+
 export function labelPartner(p: PartnerListItem) {
   const name = p.name?.trim();
   return name || `Partner #${p.partner_id}`;
