@@ -258,22 +258,6 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
         : [activeDefaults.diagnostic_package_id]
     );
 
-  const defaultJourneyDefaults =
-    defaultsByType[defaultEngagementTypeCode] ?? emptyTypeDefaults();
-  const defaultJourneySplitMode =
-    (defaultJourneyDefaults.diagnostic_package_id_male ?? 0) > 0 ||
-    (defaultJourneyDefaults.diagnostic_package_id_female ?? 0) > 0;
-  const defaultJourneyComplementaryConflict =
-    isNonConsultationDiagnosticJourney(defaultEngagementTypeCode) &&
-    packageIdsHaveComplementary(
-      defaultJourneySplitMode
-        ? [
-            defaultJourneyDefaults.diagnostic_package_id_male,
-            defaultJourneyDefaults.diagnostic_package_id_female,
-          ]
-        : [defaultJourneyDefaults.diagnostic_package_id]
-    );
-
   const { activeStatus: proGateActiveStatus, keysByPackageId: proGateKeysByPackageId } =
     useB2cOnboardingProGateStatuses({
       engagementTypes: b2cEngagementTypes,
@@ -446,11 +430,6 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
               </option>
             ))}
           </select>
-          {defaultJourneyComplementaryConflict ? (
-            <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              {COMPLEMENTARY_CONSULTATION_SETTINGS_HINT}
-            </p>
-          ) : null}
         </div>
       </SettingsFormCard>
 

@@ -23,17 +23,20 @@ export function isNonConsultationDiagnosticJourney(typeCode: string): boolean {
 }
 
 export function packageHasComplementaryConsultation(
-  complementary: Record<string, boolean> | null | undefined
+  complementary: Record<string, boolean | string | number> | null | undefined
 ): boolean {
   if (!complementary || typeof complementary !== "object") return false;
-  return Object.values(complementary).some((value) => value === true);
+  return Object.values(complementary).some((value) => {
+    if (value === true || value === 1) return true;
+    return String(value).trim().toLowerCase() === "true" || String(value).trim() === "1";
+  });
 }
 
 export const COMPLEMENTARY_CONSULTATION_ONBOARD_HINT =
-  "Please select another diagnostic package because this package contains complementary consultation.";
+  "This package comes with a consultation. Please choose an engagement type that includes consultation";
 
 export const COMPLEMENTARY_CONSULTATION_SETTINGS_HINT =
-  "Please select another diagnostic package, this package contains complementary consultation.";
+  "This package comes with a consultation. Please choose an engagement type that includes consultation";
 
 export function labelPartner(p: PartnerListItem) {
   const name = p.name?.trim();
