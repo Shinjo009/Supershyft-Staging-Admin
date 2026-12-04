@@ -33,7 +33,7 @@ export const COMPLEMENTARY_CONSULTATION_ONBOARD_HINT =
   "Please select another diagnostic package because this package contains complementary consultation.";
 
 export const COMPLEMENTARY_CONSULTATION_SETTINGS_HINT =
-  "Please select another diagnostic package or change the default journey type because this package contains complementary consultation.";
+  "Please select another diagnostic package, this package contains complementary consultation.";
 
 export function labelPartner(p: PartnerListItem) {
   const name = p.name?.trim();

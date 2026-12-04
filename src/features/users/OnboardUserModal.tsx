@@ -363,10 +363,6 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         setStep2Error("Diagnostic package is required.");
         return false;
       }
-      if (selectedDiagnosticHasComplementary) {
-        setStep2Error(COMPLEMENTARY_CONSULTATION_ONBOARD_HINT);
-        return false;
-      }
     }
     if (!isVifc) {
       if (!bloodCollectionDate) {

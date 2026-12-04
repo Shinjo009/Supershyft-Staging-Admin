@@ -290,15 +290,12 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
   }, [activeProGate?.proGatePackageId, proGateKeysByPackageId]);
 
   const activeTypeSaveBlocked =
-    Boolean(activeProGate?.isProSelected && (activeProGate.loading || activeProGate.blocked)) ||
-    activeDiagnosticComplementaryConflict;
-  const activeTypeSaveDisabledReason = activeDiagnosticComplementaryConflict
-    ? COMPLEMENTARY_CONSULTATION_SETTINGS_HINT
-    : activeProGate?.loading
-      ? "Checking diagnostic package for Metsights Pro requirements…"
-      : activeProGate?.blocked
-        ? "Choose MetSights Essentials or a diagnostic package with LH, FSH, and total testosterone."
-        : null;
+    Boolean(activeProGate?.isProSelected && (activeProGate.loading || activeProGate.blocked));
+  const activeTypeSaveDisabledReason = activeProGate?.loading
+    ? "Checking diagnostic package for Metsights Pro requirements…"
+    : activeProGate?.blocked
+      ? "Choose MetSights Essentials or a diagnostic package with LH, FSH, and total testosterone."
+      : null;
 
   const activeFitPrintInvalid =
     activeDefaults.enroll_for_fitprint_full && !activeDefaults.create_profile_on_metsights;
