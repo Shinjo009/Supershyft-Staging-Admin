@@ -4877,6 +4877,11 @@ export const diagnosticPackagesApi = {
     ),
   reorder: (payload: { package_ids: number[] }) =>
     api.patch<{ data: { reordered: boolean } }>("/diagnostic-packages/order", payload),
+  /** Full copy of a package (fields, metadata, chips, test groups). Copy starts inactive. */
+  duplicate: (id: number) =>
+    api.post<{ data: { diagnostic_package_id: number; package_name: string; status?: string | null } }>(
+      `/diagnostic-packages/${id}/duplicate`
+    ),
   delete: (id: number) => api.delete(`/diagnostic-packages/${id}`),
   addReason: (id: number, payload: { reason_text: string; display_order?: number }) =>
     api.post<{ data: DiagnosticReason }>(`/diagnostic-packages/${id}/reasons`, payload),

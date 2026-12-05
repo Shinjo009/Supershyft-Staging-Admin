@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Copy, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { HeaderActionButton } from "../../layouts/PageHeaderActions";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
 import { Modal } from "../../shared/ui/Modal";
@@ -78,6 +78,9 @@ export function DiagnosticPackages() {
   const [reordering, setReordering] = useState(false);
   const [pendingDeleteRow, setPendingDeleteRow] = useState<DiagnosticPackageGroupListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [pendingCopyRow, setPendingCopyRow] = useState<DiagnosticPackageGroupListItem | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const listFilters = useMemo(() => {
     const base = {
@@ -175,6 +178,30 @@ export function DiagnosticPackages() {
       setError(getApiError(err));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const requestCopyPackage = (row: DiagnosticPackageGroupListItem) => {
+    setCopyError(null);
+    setPendingCopyRow(row);
+  };
+
+  const confirmCopyPackage = async () => {
+    if (!pendingCopyRow || copying) return;
+    setCopying(true);
+    setCopyError(null);
+    try {
+      const res = await diagnosticPackagesApi.duplicate(pendingCopyRow.diagnostic_package_id);
+      const newId = res.data.data?.diagnostic_package_id;
+      if (!newId) {
+        throw new Error("Copy was created but no package id was returned");
+      }
+      setPendingCopyRow(null);
+      navigate(`/diagnostics/packages/${newId}/edit`);
+    } catch (err) {
+      setCopyError(getApiError(err));
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -432,6 +459,8 @@ export function DiagnosticPackages() {
                 keyExtractor={(row) => row.package_group_id ?? row.diagnostic_package_id}
                 onView={openView}
                 onEdit={openEdit}
+                onDuplicate={requestCopyPackage}
+                onDuplicateLabel="Copy"
                 onDelete={requestDeletePackage}
                 onReorder={mayEditDiagnostics && reorderEnabled ? handleReorder : undefined}
                 mutationTaskKey="packages"
@@ -448,6 +477,57 @@ export function DiagnosticPackages() {
               />
             )}
           </div>
+
+          {pendingCopyRow != null ? (
+            <Modal
+              open={pendingCopyRow != null}
+              onClose={() => {
+                if (!copying) setPendingCopyRow(null);
+              }}
+              title="Copy package"
+            >
+              <div data-testid="diag-packages-copy-confirm">
+                <p className="text-sm text-zinc-600 mb-4">
+                  Create &ldquo;{pendingCopyRow.package_name} (Copy)&rdquo;? It will be saved as{" "}
+                  <span className="font-medium text-zinc-800">Inactive</span>.
+                </p>
+                {copyError ? (
+                  <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+                    {copyError}
+                  </div>
+                ) : null}
+                <div className="flex flex-col-reverse sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    disabled={copying}
+                    onClick={() => void confirmCopyPackage()}
+                    data-testid="diag-packages-copy-confirm-button"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 text-sm font-medium disabled:opacity-50"
+                  >
+                    {copying ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Copying…
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        Copy package
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={copying}
+                    onClick={() => setPendingCopyRow(null)}
+                    className="px-4 py-2 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50 text-sm font-medium disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </Modal>
+          ) : null}
 
           {pendingDeleteRow != null ? (
             <Modal

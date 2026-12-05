@@ -62,6 +62,8 @@ interface DataTableProps<T> {
   onView?: (row: T) => void;
   onEdit?: (row: T) => void;
   onDuplicate?: (row: T) => void;
+  /** Label for the duplicate action (menu text, inline title/aria-label). Defaults to "Duplicate". */
+  onDuplicateLabel?: string;
   onDelete?: (row: T) => void;
   onDeleteLabel?: string;
   canDelete?: (row: T) => boolean;
@@ -107,6 +109,7 @@ interface SortableRowProps<T> {
   onView?: (row: T) => void;
   onEdit?: (row: T) => void;
   onDuplicate?: (row: T) => void;
+  onDuplicateLabel: string;
   onDelete?: (row: T) => void;
   onDeleteLabel?: string;
   canDelete?: (row: T) => boolean;
@@ -240,6 +243,27 @@ function SortableRow<T extends object>(props: SortableRowProps<T>) {
                   {!props.actionsIconOnly ? <span>Edit</span> : null}
                 </button>
               )}
+              {props.onDuplicate && (
+                <button
+                  type="button"
+                  onClick={() => props.onDuplicate!(row)}
+                  className={
+                    props.actionsIconOnly
+                      ? "inline-flex items-center justify-center p-1.5 rounded-md text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                      : "inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs sm:text-sm text-zinc-700 hover:bg-zinc-100"
+                  }
+                  title={props.onDuplicateLabel}
+                  aria-label={props.onDuplicateLabel}
+                  data-testid={
+                    props.actionTestIdPrefix
+                      ? `${props.actionTestIdPrefix}-action-duplicate`
+                      : undefined
+                  }
+                >
+                  <Copy className="w-4 h-4" />
+                  {!props.actionsIconOnly ? <span>{props.onDuplicateLabel}</span> : null}
+                </button>
+              )}
               {props.onDelete && (!props.canDelete || props.canDelete(row)) && (
                 <button
                   type="button"
@@ -293,7 +317,7 @@ function SortableRow<T extends object>(props: SortableRowProps<T>) {
                 )}
                 {props.onDuplicate && (
                   <button onClick={() => { props.onDuplicate!(row); closeMenu(); }} className="w-full px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 flex items-center gap-2">
-                    <Copy className="w-4 h-4" /> Duplicate
+                    <Copy className="w-4 h-4" /> {props.onDuplicateLabel}
                   </button>
                 )}
                 {props.onParticipants && (
@@ -368,6 +392,7 @@ export function DataTable<T extends object>(
     onView,
     onEdit: requestedOnEdit,
     onDuplicate: requestedOnDuplicate,
+    onDuplicateLabel = "Duplicate",
     onDelete: requestedOnDelete,
     onDeleteLabel = "Delete",
     canDelete,
@@ -525,6 +550,7 @@ export function DataTable<T extends object>(
                   onView={onView}
                   onEdit={onEdit}
                   onDuplicate={onDuplicate}
+                  onDuplicateLabel={onDuplicateLabel}
                   onDelete={onDelete}
                   onDeleteLabel={onDeleteLabel}
                   canDelete={canDelete}
