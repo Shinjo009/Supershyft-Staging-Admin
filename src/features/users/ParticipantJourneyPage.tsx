@@ -1,951 +1,417 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Check, ChevronDown, ChevronLeft, ChevronUp, Loader2, X } from "lucide-react";
 import {
-  ArrowLeft,
-  CheckCheck,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Circle,
-  CircleDot,
-  Clock,
-  Copy,
-  Download,
-  Loader2,
-  Minus,
-  Save,
-  Send,
-} from "lucide-react";
-import { Modal } from "../../shared/ui/Modal";
-import {
-  assessmentPackagesApi,
-  assessmentsApi,
-  participantJourneyApi,
-  usersApi,
   getApiError,
-  type ParticipantJourneyCategoryProgress,
-  type ParticipantJourneyDetail,
-  type ParticipantJourneyInstanceSummary,
-  type UserDetail,
+  participantJourneyApi,
+  type UserJourneyEngagement,
+  type UserJourneyLine,
+  type UserJourneyNotificationItem,
+  type UserJourneyResponse,
+  type UserJourneyStatus,
+  type UserJourneyStep,
+  type UserJourneyStepState,
 } from "../../lib/api";
-import { usePermissions } from "../../contexts/PermissionContext";
-import { CopyQuestionnairesModal } from "./CopyQuestionnairesModal";
-import { PushToMetsightsModal } from "./PushToMetsightsModal";
 import {
-  JOURNEY_METSIGHTS_CATEGORY_COLUMNS as METSIGHTS_CATEGORY_COLUMNS,
-  formatJourneyStatusLabel,
-  getCategoryProgress,
-  instanceHasIncompleteAssignedCategories,
-  isCategoryAssigned,
-  sourceCopyCandidates,
-} from "./participantJourneyUtils";
-import { pushCategoriesForTypeCode } from "../engagements/engagementOperationsUtils";
+  JOURNEY_STATUS_LABEL,
+  STEP_STATE_LABEL,
+  defaultOpenEngagementId,
+  defaultSelectedStep,
+  engagementSubtitleParts,
+  formatJourneyTime,
+  lineRightText,
+} from "./userJourneyUtils";
 
-function formatAnswer(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value);
+const JOURNEY_STATUS_DOT: Record<UserJourneyStatus, string> = {
+  completed: "bg-green-500",
+  needs_attention: "bg-red-500",
+  in_progress: "bg-amber-500",
+  not_started: "bg-zinc-300",
+};
+
+const STEP_STATE_TEXT: Record<UserJourneyStepState, string> = {
+  completed: "text-green-600",
+  in_progress: "text-amber-600",
+  pending: "text-zinc-400",
+  failed: "text-red-600",
+};
+
+function StepCircle({ state }: { state: UserJourneyStepState }) {
+  if (state === "completed") {
+    return (
+      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-green-300 bg-white">
+        <Check className="h-3 w-3 text-green-600" strokeWidth={3} />
+      </span>
+    );
   }
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
+  if (state === "failed") {
+    return (
+      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-red-400 bg-white">
+        <X className="h-3 w-3 text-red-600" strokeWidth={3} />
+      </span>
+    );
   }
+  if (state === "in_progress") {
+    return (
+      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-amber-300 bg-white ring-4 ring-amber-100">
+        <span className="h-2 w-2 rounded-full bg-amber-500" />
+      </span>
+    );
+  }
+  return <span className="block h-[22px] w-[22px] rounded-full border-2 border-zinc-200 bg-white" />;
 }
 
-function unansweredLabel(q: { question_text?: string | null; question_key?: string | null; question_id: number; is_required?: boolean }) {
-  const name = (q.question_text || q.question_key || `Question #${q.question_id}`).trim();
-  return q.is_required ? `${name} (required)` : name;
-}
-
-function CategoryStatusIcon({ progress, assigned }: { progress?: ParticipantJourneyCategoryProgress; assigned: boolean }) {
-  if (!assigned) {
-    return <Clock className="w-4 h-4 text-zinc-400" />;
-  }
-  if (!progress || (progress.status !== "complete" && !progress.has_responses)) {
-    return <Minus className="w-4 h-4 text-zinc-400" />;
-  }
-  if (progress.status !== "complete" && progress.has_responses) {
-    return <PartialStatusIcon unanswered={progress.unanswered ?? []} />;
-  }
-  if (progress.status === "complete" && progress.is_submitted) {
-    return <CheckCheck className="w-4 h-4 text-emerald-600" />;
-  }
-  return <CheckCheck className="w-4 h-4 text-zinc-900" />;
-}
-
-function PartialStatusIcon({
-  unanswered,
+function StepTracker({
+  steps,
+  selected,
+  onSelect,
 }: {
-  unanswered: NonNullable<ParticipantJourneyCategoryProgress["unanswered"]>;
+  steps: UserJourneyStep[];
+  selected: number | null;
+  onSelect: (index: number) => void;
 }) {
-  const [tip, setTip] = useState<{ left: number; top: number; below: boolean } | null>(null);
-  const heading =
-    unanswered.length > 0 ? `Unanswered (${unanswered.length})` : "Partially filled";
-
   return (
-    <span
-      className="inline-flex"
-      onMouseEnter={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const below = rect.top < 220;
-        setTip({
-          left: rect.left + rect.width / 2,
-          top: below ? rect.bottom : rect.top,
-          below,
-        });
-      }}
-      onMouseLeave={() => setTip(null)}
-    >
-      <CircleDot className="w-4 h-4 text-amber-500" />
-      {tip ? (
-        <span
-          role="tooltip"
-          className="fixed z-50 w-72 max-h-64 overflow-y-auto rounded-md bg-zinc-900 px-2.5 py-1.5 text-left text-[11px] leading-snug text-white shadow-lg"
-          style={{
-            left: tip.left,
-            top: tip.top,
-            transform: tip.below
-              ? "translate(-50%, 4px)"
-              : "translate(-50%, -100%)",
-          }}
-        >
-          <span className="block font-medium mb-1">{heading}</span>
-          {unanswered.length > 0 ? (
-            <ul className="space-y-0.5">
-              {unanswered.map((q) => (
-                <li key={q.question_id}>• {unansweredLabel(q)}</li>
-              ))}
-            </ul>
-          ) : null}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-function CategoryLegend() {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
-      <span className="font-medium text-zinc-600">Legend:</span>
-      <span className="inline-flex items-center gap-1"><CheckCheck className="w-3.5 h-3.5 text-zinc-900" /> Filled</span>
-      <span className="inline-flex items-center gap-1"><CheckCheck className="w-3.5 h-3.5 text-emerald-600" /> Submitted</span>
-      <span className="inline-flex items-center gap-1"><CircleDot className="w-3.5 h-3.5 text-amber-500" /> Partial</span>
-      <span className="inline-flex items-center gap-1"><Minus className="w-3.5 h-3.5 text-zinc-400" /> Not started</span>
-      <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-zinc-400" /> Not assigned</span>
+    <div className="overflow-x-auto pb-1">
+      <ol className="relative flex min-w-[560px]" data-testid="journey-tracker">
+        {steps.map((step, i) => (
+          <li key={step.name} className="relative flex flex-1 flex-col items-center">
+            {i > 0 ? (
+              <span aria-hidden className="absolute right-1/2 top-[10px] h-px w-full bg-zinc-200" />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onSelect(i)}
+              className="relative z-10 flex flex-col items-center gap-1.5 rounded-md px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+              aria-pressed={selected === i}
+              aria-label={`${step.name}: ${STEP_STATE_LABEL[step.state]}`}
+              data-testid={`journey-step-${i}`}
+              data-state={step.state}
+            >
+              <StepCircle state={step.state} />
+              <span
+                className={
+                  "text-[11px] sm:text-xs text-center leading-tight " +
+                  (selected === i ? "font-medium text-zinc-900" : "text-zinc-500")
+                }
+              >
+                {step.name}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
 
-function AnswerStateBadge({ state }: { state: string }) {
-  if (state === "submitted") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-100">
-        Submitted
-      </span>
-    );
-  }
-  if (state === "draft") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-900 border border-amber-100">
-        Draft
-      </span>
-    );
-  }
+function LineIcon({ line }: { line: UserJourneyLine }) {
+  if (line.state === "done") return <Check className="h-4 w-4 shrink-0 text-green-600" aria-label="done" />;
+  if (line.state === "failed") return <X className="h-4 w-4 shrink-0 text-red-600" aria-label="failed" />;
   return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-zinc-100 text-zinc-600 border border-zinc-200">
-      Empty
+    <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-label="not yet">
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
     </span>
   );
 }
 
-export function ParticipantJourneyPage() {
-  const { canEdit, canEditTask } = usePermissions();
-  const mayEditUsers = canEdit("users");
-  const mayEditAssessments = canEdit("assessments");
-  const mayEditEngagementIntegrations = canEditTask("engagements", "integrations");
-  const { userId: userIdParam } = useParams<{ userId: string }>();
-  const userId = userIdParam ? Number(userIdParam) : NaN;
+const CHANNEL_LABEL: Record<string, string> = { whatsapp: "WhatsApp", email: "Email", sms: "SMS" };
 
-  const [user, setUser] = useState<UserDetail | null>(null);
-  const [instances, setInstances] = useState<ParticipantJourneyInstanceSummary[]>([]);
-  const [meta, setMeta] = useState<{ page: number; limit: number; total: number } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detail, setDetail] = useState<ParticipantJourneyDetail | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [openCategories, setOpenCategories] = useState<Record<number, boolean>>({});
-  const [metsightsProfileInput, setMetsightsProfileInput] = useState("");
-  const [metsightsProfileSaving, setMetsightsProfileSaving] = useState(false);
-  const [metsightsProfileCreating, setMetsightsProfileCreating] = useState(false);
-  const [metsightsProfileError, setMetsightsProfileError] = useState<string | null>(null);
-  const [metsightsProfileSuccess, setMetsightsProfileSuccess] = useState<string | null>(null);
-  const [importingInstanceId, setImportingInstanceId] = useState<number | null>(null);
-  const [importFeedback, setImportFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
-    null
+function NotificationLog({ items }: { items: UserJourneyNotificationItem[] }) {
+  return (
+    <div className="overflow-x-auto rounded-md border border-zinc-100" data-testid="journey-notification-log">
+      <table className="w-full min-w-[520px] text-xs">
+        <thead className="bg-zinc-50 text-left text-zinc-500">
+          <tr>
+            <th className="px-3 py-2 font-medium">Service</th>
+            <th className="w-28 px-3 py-2 font-medium">Channel</th>
+            <th className="w-32 px-3 py-2 font-medium">Completed at</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-100">
+          {items.map((item) => {
+            const status = (item.status ?? "").toLowerCase();
+            return (
+              <tr key={item.notification_id} data-testid={`journey-notification-${item.notification_id}`}>
+                <td
+                  className="break-words px-3 py-2 align-top text-zinc-700"
+                  title={item.service_key ?? undefined}
+                  data-testid="journey-notification-service"
+                >
+                  {item.service ?? <span className="text-zinc-400">--</span>}
+                </td>
+                <td className="px-3 py-2 align-top text-zinc-700" data-testid="journey-notification-channel">
+                  <span>{item.channel ? CHANNEL_LABEL[item.channel] ?? item.channel : "--"}</span>
+                  {status === "failed" || status === "pending" ? (
+                    <span
+                      className={
+                        "ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium " +
+                        (status === "failed" ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-700")
+                      }
+                      data-testid="journey-notification-status"
+                    >
+                      {status === "failed" ? "Failed" : "Pending"}
+                    </span>
+                  ) : null}
+                </td>
+                <td
+                  className="px-3 py-2 align-top tabular-nums text-zinc-500"
+                  data-testid="journey-notification-completed-at"
+                >
+                  {item.completed_at ? formatJourneyTime(item.completed_at) : "--"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
-  const [togglingStatusInstanceId, setTogglingStatusInstanceId] = useState<number | null>(null);
-  const [copyModalDest, setCopyModalDest] = useState<ParticipantJourneyInstanceSummary | null>(null);
-  const [pushModalRow, setPushModalRow] = useState<ParticipantJourneyInstanceSummary | null>(null);
-  const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
-    null,
-  );
+}
 
-  const loadSummary = useCallback(async () => {
-    if (!Number.isFinite(userId)) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await participantJourneyApi.pageBootstrap(userId, { page: 1, limit: 100 });
-      const userData = res.data.data.user;
-      setUser(userData);
-      setMetsightsProfileInput(userData.metsights_profile_id ?? "");
-      setMetsightsProfileError(null);
-      setMetsightsProfileSuccess(null);
-      setInstances(res.data.data.journey.instances ?? []);
-      setMeta(res.data.meta);
-    } catch (err) {
-      setError(getApiError(err));
-      setUser(null);
-      setInstances([]);
-      setMeta(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
-
-  useEffect(() => {
-    void loadSummary();
-  }, [loadSummary]);
-
-  const refreshDetailIfOpen = async (instanceId: number) => {
-    if (!detailOpen || detail?.assessment_instance_id !== instanceId || !Number.isFinite(userId)) return;
-    try {
-      const res = await participantJourneyApi.detail(userId, instanceId);
-      setDetail(res.data.data);
-    } catch {
-      // Keep existing detail if refresh fails after import.
-    }
-  };
-
-  const handleImportAnswers = async (row: ParticipantJourneyInstanceSummary) => {
-    const instanceId = row.assessment_instance_id;
-    setImportingInstanceId(instanceId);
-    setImportFeedback(null);
-    try {
-      const catsRes = await assessmentPackagesApi.listCategories(row.package_id);
-      const metsightsCategories = (catsRes.data.data ?? []).filter(
-        (cat) => cat.category_of === "metsights" && (cat.category_key ?? "").trim()
-      );
-
-      if (metsightsCategories.length === 0) {
-        setImportFeedback({
-          type: "error",
-          message: "No Metsights categories are assigned to this assessment package.",
-        });
-        return;
-      }
-
-      let totalImported = 0;
-      let categoriesSkipped = 0;
-      const importedByCategory: string[] = [];
-      const errors: string[] = [];
-
-      const batchRes = await assessmentsApi.importMetsightsCategoryAnswersBatch(instanceId, {
-        categories: metsightsCategories.map((cat) => ({
-          category: cat.category_key!.trim(),
-          category_of: "metsights",
-          reload: 1,
-        })),
-      });
-      for (const row of batchRes.data.data.results) {
-        if (!row.ok) {
-          errors.push(`${row.category}: ${row.message ?? "Import failed"}`);
-          continue;
-        }
-        const result = row.result;
-        if (result.status === "skipped") {
-          categoriesSkipped += 1;
-        } else {
-          const n = result.responses_imported ?? 0;
-          totalImported += n;
-          if (n > 0) {
-            importedByCategory.push(`${row.category}: ${n}`);
-          }
-        }
-      }
-
-      if (errors.length === metsightsCategories.length) {
-        setImportFeedback({
-          type: "error",
-          message: errors.join(" · "),
-        });
-        return;
-      }
-
-      const parts: string[] = [
-        `Imported ${totalImported} answer${totalImported === 1 ? "" : "s"} from Metsights`,
-      ];
-      if (importedByCategory.length > 0) {
-        parts.push(`(${importedByCategory.join(", ")})`);
-      }
-      if (categoriesSkipped > 0) {
-        parts.push(
-          `${categoriesSkipped} categor${categoriesSkipped === 1 ? "y" : "ies"} already had responses`
-        );
-      }
-      if (errors.length > 0) {
-        parts.push(`partial errors: ${errors.join(" · ")}`);
-      }
-
-      setImportFeedback({
-        type: errors.length > 0 ? "error" : "success",
-        message: parts.join(" · "),
-      });
-      await loadSummary();
-      await refreshDetailIfOpen(instanceId);
-    } catch (err) {
-      setImportFeedback({ type: "error", message: getApiError(err) });
-    } finally {
-      setImportingInstanceId(null);
-    }
-  };
-
-  const handleToggleStatus = async (row: ParticipantJourneyInstanceSummary) => {
-    const instanceId = row.assessment_instance_id;
-    const isCompleted = (row.status ?? "").toLowerCase() === "completed";
-    const nextStatus = isCompleted ? "active" : "completed";
-
-    setTogglingStatusInstanceId(instanceId);
-    setImportFeedback(null);
-    try {
-      await assessmentsApi.updateStatus(instanceId, nextStatus);
-      setImportFeedback({
-        type: "success",
-        message: `Assessment marked as ${nextStatus === "completed" ? "complete" : "active"}.`,
-      });
-      await loadSummary();
-      await refreshDetailIfOpen(instanceId);
-    } catch (err) {
-      setImportFeedback({ type: "error", message: getApiError(err) });
-    } finally {
-      setTogglingStatusInstanceId(null);
-    }
-  };
-
-  const openDetail = async (instanceId: number) => {
-    if (!Number.isFinite(userId)) return;
-    setDetailOpen(true);
-    setDetailLoading(true);
-    setDetailError(null);
-    setDetail(null);
-    setOpenCategories({});
-    try {
-      const res = await participantJourneyApi.detail(userId, instanceId);
-      setDetail(res.data.data);
-    } catch (err) {
-      setDetailError(getApiError(err));
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  const toggleCategory = (id: number) => {
-    setOpenCategories((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const saveMetsightsProfileId = async (value: string) => {
-    if (!Number.isFinite(userId)) return;
-    setMetsightsProfileSaving(true);
-    setMetsightsProfileError(null);
-    setMetsightsProfileSuccess(null);
-    try {
-      const res = await usersApi.updateMetsightsProfileId(userId, value);
-      const saved = res.data.data.metsights_profile_id ?? "";
-      setMetsightsProfileInput(saved);
-      setUser((prev) =>
-        prev ? { ...prev, metsights_profile_id: res.data.data.metsights_profile_id } : prev
-      );
-      setMetsightsProfileSuccess(
-        saved ? "Metsights profile ID saved." : "Metsights profile ID cleared."
-      );
-    } catch (err) {
-      setMetsightsProfileError(getApiError(err));
-    } finally {
-      setMetsightsProfileSaving(false);
-    }
-  };
-
-  const handleSaveMetsightsProfileId = () => saveMetsightsProfileId(metsightsProfileInput.trim());
-
-  const handleClearMetsightsProfileId = () => saveMetsightsProfileId("");
-
-  const handleCreateMetsightsProfile = async () => {
-    if (!Number.isFinite(userId)) return;
-    setMetsightsProfileCreating(true);
-    setMetsightsProfileError(null);
-    setMetsightsProfileSuccess(null);
-    try {
-      const res = await usersApi.retryMetsightsProfile(userId);
-      const saved = res.data.data.metsights_profile_id ?? "";
-      setMetsightsProfileInput(saved);
-      setUser((prev) =>
-        prev ? { ...prev, metsights_profile_id: res.data.data.metsights_profile_id } : prev
-      );
-      setMetsightsProfileSuccess(
-        saved ? "Metsights profile created." : "Metsights profile request completed."
-      );
-    } catch (err) {
-      setMetsightsProfileError(getApiError(err));
-    } finally {
-      setMetsightsProfileCreating(false);
-    }
-  };
-
-  const metsightsProfileDirty =
-    (metsightsProfileInput.trim() || "") !== ((user?.metsights_profile_id ?? "").trim() || "");
-
-  const renderCopyButton = (row: ParticipantJourneyInstanceSummary, className = "") => {
-    if (!mayEditAssessments) return null;
-    const candidates = sourceCopyCandidates(row, instances);
-    const show =
-      instanceHasIncompleteAssignedCategories(row) &&
-      candidates.length > 0 &&
-      (row.status || "").toLowerCase() === "active";
-    if (!show) return null;
-
-    return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setCopyModalDest(row);
-          setActionFeedback(null);
-        }}
-        disabled={importingInstanceId !== null || togglingStatusInstanceId !== null}
-        className={`p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors disabled:opacity-50 ${className}`}
-        title="Copy questionnaire answers from another assessment"
-      >
-        <Copy className="w-4 h-4" />
-      </button>
-    );
-  };
-
-  const renderPushButton = (row: ParticipantJourneyInstanceSummary, className = "") => {
-    if (!mayEditEngagementIntegrations) return null;
-    const hasRecord = Boolean((row.metsights_record_id ?? "").trim());
-    const canPush = hasRecord && pushCategoriesForTypeCode(row.assessment_type_code).length > 0;
-    if (!canPush) return null;
-
-    return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setPushModalRow(row);
-          setActionFeedback(null);
-        }}
-        disabled={importingInstanceId !== null || togglingStatusInstanceId !== null}
-        className={`p-1.5 rounded-lg text-zinc-400 hover:text-indigo-700 hover:bg-indigo-50 transition-colors disabled:opacity-50 ${className}`}
-        title="Push questionnaire answers to MetSights"
-      >
-        <Send className="w-4 h-4" />
-      </button>
-    );
-  };
-
-  const renderImportButton = (row: ParticipantJourneyInstanceSummary, className = "") => {
-    if (!mayEditAssessments) return null;
-    const hasRecord = Boolean((row.metsights_record_id ?? "").trim());
-    const isImporting = importingInstanceId === row.assessment_instance_id;
-
-    return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          void handleImportAnswers(row);
-        }}
-        disabled={!hasRecord || importingInstanceId !== null}
-        className={`p-1.5 rounded-lg text-zinc-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-zinc-400 ${className}`}
-        title={
-          hasRecord
-            ? "Import questionnaire answers from Metsights"
-            : "No Metsights record linked to this assessment"
-        }
-      >
-        {isImporting ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <Download className="w-4 h-4" />
-        )}
-      </button>
-    );
-  };
-
-  const renderStatusToggle = (row: ParticipantJourneyInstanceSummary) => {
-    const isCompleted = (row.status ?? "").toLowerCase() === "completed";
-    if (!mayEditAssessments) {
-      return isCompleted ? (
-        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-      ) : (
-        <Circle className="w-4 h-4 text-zinc-400" />
-      );
-    }
-    const isToggling = togglingStatusInstanceId === row.assessment_instance_id;
-    const isBusy = togglingStatusInstanceId !== null || importingInstanceId !== null;
-
-    return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          void handleToggleStatus(row);
-        }}
-        disabled={isBusy}
-        className="p-1 rounded-lg transition-colors disabled:opacity-50 hover:bg-zinc-100"
-        title={isCompleted ? "Mark as active" : "Mark as complete"}
-      >
-        {isToggling ? (
-          <Loader2 className="w-4 h-4 animate-spin text-zinc-400" />
-        ) : isCompleted ? (
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-        ) : (
-          <Circle className="w-4 h-4 text-zinc-400" />
-        )}
-      </button>
-    );
-  };
-
-  const formatStatusLabel = formatJourneyStatusLabel;
-
-  const fullName = user
-    ? [user.first_name, user.last_name].filter(Boolean).join(" ") || "—"
-    : "—";
-
-  if (!Number.isFinite(userId)) {
-    return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-        <p className="text-sm text-red-600">Invalid user id.</p>
-        <Link to="/users" className="text-sm text-zinc-600 underline mt-2 inline-block">
-          Back to users
-        </Link>
+function StepDetailCard({ step }: { step: UserJourneyStep }) {
+  return (
+    <div className="mt-4 rounded-lg border border-zinc-200 bg-white" data-testid="journey-step-card">
+      <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="text-sm font-medium text-zinc-900" data-testid="journey-step-card-name">
+            {step.name}
+          </span>
+          <span className={`text-xs ${STEP_STATE_TEXT[step.state]}`} data-testid="journey-step-card-state">
+            {STEP_STATE_LABEL[step.state]}
+          </span>
+        </div>
+        <span className="shrink-0 text-xs text-zinc-500" data-testid="journey-step-card-tally">
+          {step.done} of {step.total} steps
+        </span>
       </div>
-    );
-  }
+      <ul className="divide-y divide-zinc-50">
+        {step.lines.map((line) => (
+          <li
+            key={line.key}
+            className="px-4 py-2.5 text-sm"
+            data-testid={`journey-line-${line.key}`}
+            data-state={line.state}
+          >
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5">
+                <LineIcon line={line} />
+              </span>
+              <span className="min-w-0 flex-1 break-words text-zinc-700">
+                {line.text}
+                {line.state === "failed" && line.reason ? (
+                  <span className="ml-2 text-zinc-400">{line.reason}</span>
+                ) : null}
+              </span>
+              <span
+                className="shrink-0 text-xs tabular-nums text-zinc-500"
+                data-testid={`journey-line-right-${line.key}`}
+              >
+                {lineRightText(line)}
+              </span>
+            </div>
+            {line.items && line.items.length > 0 ? (
+              <div className="mt-2 pl-7">
+                <NotificationLog items={line.items} />
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function EngagementRow({
+  engagement,
+  open,
+  onToggle,
+}: {
+  engagement: UserJourneyEngagement;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const journey = engagement.journey;
+  const [selected, setSelected] = useState<number | null>(() =>
+    journey ? defaultSelectedStep(journey.steps) : null
+  );
+  const subtitle = engagementSubtitleParts(engagement);
+  const status = journey?.status;
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
-      <div className="mb-4 sm:mb-6">
-        <Link
-          to="/users"
-          className="inline-flex items-center gap-2 text-sm text-zinc-600 hover:text-zinc-900 mb-3"
-        >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
-          Back to users
-        </Link>
-        <h1 className="text-lg sm:text-xl font-semibold text-zinc-900">Participant journey</h1>
-        <p className="text-sm text-zinc-500 mt-1 break-words">
-          {fullName}
-          {user?.phone ? (
-            <span className="text-zinc-400"> · {user.phone}</span>
+    <section
+      className="rounded-xl border border-zinc-200 bg-white"
+      data-testid={`journey-engagement-${engagement.engagement_id}`}
+    >
+      <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold text-zinc-900">{engagement.engagement_type_name}</h2>
+            {engagement.engagement_status ? (
+              <span
+                className="rounded border border-zinc-300 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600"
+                data-testid="journey-engagement-status"
+              >
+                {engagement.engagement_status}
+              </span>
+            ) : null}
+          </div>
+          {subtitle.length > 0 ? (
+            <p className="mt-1 break-words text-xs text-zinc-500" data-testid="journey-engagement-subtitle">
+              {subtitle.join("  ·  ")}
+            </p>
           ) : null}
-        </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {status ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-zinc-700" data-testid="journey-status">
+              <span className={`h-2 w-2 rounded-full ${JOURNEY_STATUS_DOT[status]}`} />
+              {JOURNEY_STATUS_LABEL[status]}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={onToggle}
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            aria-expanded={open}
+            data-testid="journey-toggle"
+          >
+            {open ? "Hide journey" : "View journey"}
+            {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        </div>
       </div>
 
-      {error && (
-        <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>
-      )}
-
-      {!loading && user && (
-        <div className="mb-4 sm:mb-6 bg-white rounded-xl border border-zinc-200 p-4 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4">
-            <div className="flex-1 min-w-0">
-              <label
-                htmlFor="metsights-profile-id"
-                className="block text-sm font-medium text-zinc-700 mb-1"
-              >
-                Metsights profile ID
-              </label>
-              <input
-                id="metsights-profile-id"
-                type="text"
-                value={metsightsProfileInput}
-                onChange={(e) => {
-                  setMetsightsProfileInput(e.target.value);
-                  setMetsightsProfileSuccess(null);
-                  setMetsightsProfileError(null);
-                }}
-                placeholder="Paste Metsights profile UUID"
-                className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-zinc-900"
-                autoComplete="off"
-                spellCheck={false}
-                disabled={!mayEditUsers}
+      {open ? (
+        <div className="border-t border-zinc-100 px-4 py-4">
+          {journey ? (
+            <>
+              <StepTracker
+                steps={journey.steps}
+                selected={selected}
+                onSelect={(i) => setSelected((cur) => (cur === i ? null : i))}
               />
-              <p className="mt-1.5 text-xs text-zinc-500">
-                Links this user to Metsights for records, Bio AI reports, and imports. Leave empty and
-                save to clear.
-              </p>
-            </div>
-            {mayEditUsers && <div className="flex flex-wrap gap-2 shrink-0">
-              {!(user.metsights_profile_id ?? "").trim() ? (
-                <button
-                  type="button"
-                  onClick={() => void handleCreateMetsightsProfile()}
-                  disabled={metsightsProfileCreating || metsightsProfileSaving}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-zinc-300 text-zinc-800 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-                >
-                  {metsightsProfileCreating ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : null}
-                  {metsightsProfileCreating ? "Creating…" : "Create MetSights profile"}
-                </button>
+              {selected != null && journey.steps[selected] ? (
+                <StepDetailCard step={journey.steps[selected]} />
               ) : null}
-              <button
-                type="button"
-                onClick={() => void handleSaveMetsightsProfileId()}
-                disabled={metsightsProfileSaving || metsightsProfileCreating || !metsightsProfileDirty}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50 min-w-[5.5rem]"
-              >
-                {metsightsProfileSaving ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Save className="w-4 h-4" />
-                )}
-                {metsightsProfileSaving ? "Saving…" : "Save"}
-              </button>
-              {(user.metsights_profile_id ?? "").trim() ? (
-                <button
-                  type="button"
-                  onClick={() => void handleClearMetsightsProfileId()}
-                  disabled={metsightsProfileSaving}
-                  className="px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-                >
-                  Remove
-                </button>
-              ) : null}
-            </div>}
-          </div>
-          {metsightsProfileError && (
-            <div className="mt-3 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{metsightsProfileError}</div>
-          )}
-          {metsightsProfileSuccess && (
-            <div className="mt-3 p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm">
-              {metsightsProfileSuccess}
-            </div>
+            </>
+          ) : (
+            <p className="text-sm text-zinc-500" data-testid="journey-unsupported">
+              {engagement.unsupported_reason}
+            </p>
           )}
         </div>
-      )}
+      ) : null}
+    </section>
+  );
+}
 
-      {loading ? (
-        <div className="py-16 flex justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-zinc-400" />
-        </div>
-      ) : (
-        <>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-zinc-500">
-            <span>
-              {meta ? `${meta.total} assessment${meta.total === 1 ? "" : "s"}` : "No data"}
-            </span>
-          </div>
+export function ParticipantJourneyPage() {
+  const { userId: userIdParam } = useParams<{ userId: string }>();
+  const userId = Number(userIdParam);
+  const navigate = useNavigate();
+  const [data, setData] = useState<UserJourneyResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
 
-          {importFeedback && (
-            <div
-              className={`mb-4 p-3 rounded-lg text-sm ${
-                importFeedback.type === "success"
-                  ? "bg-emerald-50 text-emerald-800"
-                  : "bg-red-50 text-red-700"
-              }`}
-            >
-              {importFeedback.message}
-            </div>
-          )}
-          {actionFeedback && (
-            <div
-              className={`mb-4 p-3 rounded-lg text-sm ${
-                actionFeedback.type === "success"
-                  ? "bg-emerald-50 text-emerald-800"
-                  : "bg-red-50 text-red-700"
-              }`}
-            >
-              {actionFeedback.message}
-            </div>
-          )}
+  // Rows opened by default only once per user, so a later (or duplicate) response never
+  // collapses a row the admin opened.
+  const defaultsAppliedFor = useRef<number | null>(null);
 
-          {/* Mobile: cards */}
-          <div className="flex flex-col gap-3 md:hidden">
-            {instances.length === 0 ? (
-              <div className="bg-white rounded-xl border border-zinc-200 p-6 text-center text-sm text-zinc-500">
-                No assessments found for this user.
-              </div>
-            ) : (
-              instances.map((row) => (
-                <div
-                  key={row.assessment_instance_id}
-                  className="bg-white rounded-xl border border-zinc-200 p-4 hover:border-zinc-300 hover:shadow-sm transition-shadow w-full"
-                >
-                  <button
-                    type="button"
-                    onClick={() => void openDetail(row.assessment_instance_id)}
-                    className="text-left w-full"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-medium text-zinc-900 truncate">
-                        {row.package_display_name || row.package_code || `Package #${row.package_id}`}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1 truncate">
-                        {row.engagement_name || row.engagement_code || `Engagement #${row.engagement_id}`}
-                      </p>
-                    </div>
-                    <span className="shrink-0 flex items-center gap-1.5 text-xs font-medium text-zinc-600 capitalize">
-                      {renderStatusToggle(row)}
-                      {formatStatusLabel(row.status)}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-3 text-xs">
-                    {METSIGHTS_CATEGORY_COLUMNS.map((col) => {
-                      const assigned = isCategoryAssigned(row.category_progress, col.key, row.assessment_type_code);
-                      const progress = getCategoryProgress(row.category_progress, col.key);
-                      return (
-                        <span key={col.key} className="inline-flex items-center gap-1 text-zinc-600" title={col.label}>
-                          <CategoryStatusIcon progress={progress} assigned={assigned} />
-                          <span className="truncate max-w-[5rem]">{col.label}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                  </button>
-                  <div className="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-end gap-1">
-                    {renderCopyButton(row)}
-                    {renderPushButton(row)}
-                    {renderImportButton(row)}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+  const load = useCallback(
+    async (isActive: () => boolean) => {
+      if (!Number.isFinite(userId) || userId <= 0) {
+        setError("Invalid user");
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await participantJourneyApi.engagementJourneys(userId);
+        if (!isActive()) return;
+        const payload = res.data.data;
+        setData(payload);
+        if (defaultsAppliedFor.current !== userId) {
+          defaultsAppliedFor.current = userId;
+          const first = defaultOpenEngagementId(payload.engagements);
+          setOpenIds(first != null ? new Set([first]) : new Set());
+        }
+      } catch (err) {
+        if (isActive()) setError(getApiError(err));
+      } finally {
+        if (isActive()) setLoading(false);
+      }
+    },
+    [userId]
+  );
 
-          {/* md+: table */}
-          <div className="hidden md:block">
-            <div className="mb-2">
-              <CategoryLegend />
-            </div>
-            <div className="bg-white rounded-xl border border-zinc-200 overflow-x-auto">
-              <table className="w-full text-sm min-w-[1080px]">
-                <thead>
-                  <tr className="border-b border-zinc-200 text-left text-zinc-500">
-                    <th className="px-4 py-3 font-medium">Package</th>
-                    <th className="px-4 py-3 font-medium">Engagement</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    {METSIGHTS_CATEGORY_COLUMNS.map((col) => (
-                      <th key={col.key} className="px-3 py-3 font-medium text-center whitespace-nowrap">{col.label}</th>
-                    ))}
-                    <th className="px-4 py-3 font-medium w-28"> </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {instances.length === 0 ? (
-                    <tr>
-                      <td colSpan={4 + METSIGHTS_CATEGORY_COLUMNS.length} className="px-4 py-8 text-center text-zinc-500">
-                        No assessments found for this user.
-                      </td>
-                    </tr>
-                  ) : (
-                    instances.map((row) => (
-                      <tr key={row.assessment_instance_id} className="border-b border-zinc-100 last:border-0">
-                        <td className="px-4 py-3 text-zinc-900">
-                          <div className="font-medium">
-                            {row.package_display_name || row.package_code || `Package #${row.package_id}`}
-                          </div>
-                          <div className="text-xs text-zinc-500">#{row.assessment_instance_id}</div>
-                        </td>
-                        <td className="px-4 py-3 text-zinc-700">
-                          {row.engagement_name || row.engagement_code || `—`}
-                        </td>
-                        <td className="px-4 py-3 text-zinc-700">
-                          <div className="flex items-center gap-2 capitalize">
-                            {renderStatusToggle(row)}
-                            <span>{formatStatusLabel(row.status)}</span>
-                          </div>
-                        </td>
-                        {METSIGHTS_CATEGORY_COLUMNS.map((col) => {
-                          const assigned = isCategoryAssigned(row.category_progress, col.key, row.assessment_type_code);
-                          const progress = getCategoryProgress(row.category_progress, col.key);
-                          return (
-                            <td key={col.key} className="px-3 py-3 text-center">
-                              <div className="flex justify-center">
-                                <CategoryStatusIcon progress={progress} assigned={assigned} />
-                              </div>
-                            </td>
-                          );
-                        })}
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            {renderCopyButton(row)}
-                            {renderPushButton(row)}
-                            {renderImportButton(row)}
-                            <button
-                              type="button"
-                              onClick={() => void openDetail(row.assessment_instance_id)}
-                              className="text-zinc-900 font-medium text-xs hover:underline px-1.5 py-1"
-                            >
-                              View
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      )}
+  useEffect(() => {
+    let active = true;
+    void load(() => active);
+    return () => {
+      active = false;
+    };
+  }, [load]);
 
-      <CopyQuestionnairesModal
-        open={copyModalDest !== null}
-        onClose={() => setCopyModalDest(null)}
-        userId={userId}
-        destination={copyModalDest}
-        candidates={copyModalDest ? sourceCopyCandidates(copyModalDest, instances) : []}
-        onSuccess={(message) => {
-          setImportFeedback(null);
-          setActionFeedback({ type: "success", message });
-          void loadSummary();
-          if (copyModalDest) {
-            void refreshDetailIfOpen(copyModalDest.assessment_instance_id);
-          }
-        }}
-      />
+  const goBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate("/users");
+  };
 
-      <PushToMetsightsModal
-        open={pushModalRow !== null}
-        onClose={() => setPushModalRow(null)}
-        row={pushModalRow}
-        onSuccess={(message) => {
-          setImportFeedback(null);
-          setActionFeedback({ type: "success", message });
-        }}
-      />
+  const user = data?.user;
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "User";
 
-      <Modal
-        open={detailOpen}
-        onClose={() => {
-          setDetailOpen(false);
-          setDetail(null);
-          setDetailError(null);
-        }}
-        title="Assessment detail"
-        maxWidthClassName="max-w-2xl w-[calc(100vw-1.5rem)] sm:w-full"
+  return (
+    <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6 sm:py-6">
+      <button
+        type="button"
+        onClick={goBack}
+        className="mb-3 inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900"
+        data-testid="journey-back"
       >
-        <div className="overflow-y-auto flex-1 min-h-0 -mx-1 px-1">
-          {detailLoading && (
-            <div className="py-12 flex justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-zinc-400" />
-            </div>
-          )}
-          {detailError && (
-            <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{detailError}</div>
-          )}
-          {detail && !detailLoading && (
-            <div className="space-y-5 text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-zinc-50 border border-zinc-100">
-                <div>
-                  <span className="text-xs text-zinc-500 uppercase tracking-wide">Package</span>
-                  <p className="font-medium text-zinc-900 mt-0.5">
-                    {detail.package.package_display_name || detail.package.package_code || "—"}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-xs text-zinc-500 uppercase tracking-wide">Engagement</span>
-                  <p className="font-medium text-zinc-900 mt-0.5">
-                    {detail.engagement.engagement_name || detail.engagement.engagement_code || "—"}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-xs text-zinc-500 uppercase tracking-wide">Instance status</span>
-                  <p className="text-zinc-800 mt-0.5 capitalize">{(detail.status || "—").replace(/_/g, " ")}</p>
-                </div>
-                <div>
-                  <span className="text-xs text-zinc-500 uppercase tracking-wide">Progress</span>
-                  <ul className="mt-1 space-y-1 text-zinc-700 text-xs">
-                    {detail.category_progress.length === 0 ? (
-                      <li>—</li>
-                    ) : (
-                      detail.category_progress.map((c) => (
-                        <li key={c.category_id}>
-                          {c.display_name || c.category_key || c.category_id}:{" "}
-                          <span className="font-medium">{c.status}</span>
-                        </li>
-                      ))
-                    )}
-                  </ul>
-                </div>
-              </div>
+        <ChevronLeft className="h-4 w-4" />
+        User details
+      </button>
+      <h1 className="text-lg font-semibold text-zinc-900 sm:text-xl">User Journey</h1>
+      {user ? (
+        <p className="mt-1 text-xs text-zinc-500" data-testid="journey-user-line">
+          {[fullName, user.phone, String(user.user_id)].filter(Boolean).join("  ·  ")}
+        </p>
+      ) : null}
 
-              <div>
-                <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-                  Questionnaire
-                </h3>
-                <div className="space-y-2">
-                  {detail.categories.map((cat) => {
-                    const expanded = openCategories[cat.category_id] ?? true;
-                    return (
-                      <div
-                        key={cat.category_id}
-                        className="border border-zinc-200 rounded-lg overflow-hidden bg-white"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleCategory(cat.category_id)}
-                          className="w-full flex items-center gap-2 px-3 py-2.5 bg-zinc-50 text-left text-zinc-900 font-medium text-sm hover:bg-zinc-100"
-                        >
-                          {expanded ? (
-                            <ChevronDown className="w-4 h-4 shrink-0 text-zinc-500" />
-                          ) : (
-                            <ChevronRight className="w-4 h-4 shrink-0 text-zinc-500" />
-                          )}
-                          <span className="truncate">
-                            {cat.display_name || cat.category_key || `Category ${cat.category_id}`}
-                          </span>
-                          <span className="ml-auto text-xs font-normal text-zinc-500">
-                            {cat.questions.length} questions
-                          </span>
-                        </button>
-                        {expanded && (
-                          <ul className="divide-y divide-zinc-100">
-                            {cat.questions.map((q) => (
-                              <li key={q.question_id} className="px-3 py-3 space-y-1.5">
-                                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                                  <p className="text-zinc-900 font-medium text-sm break-words">
-                                    {q.question_text || q.question_key || `Question ${q.question_id}`}
-                                  </p>
-                                  <AnswerStateBadge state={q.answer_state} />
-                                </div>
-                                {q.help_text ? (
-                                  <p className="text-xs text-zinc-500 break-words">{q.help_text}</p>
-                                ) : null}
-                                <pre className="text-xs text-zinc-700 whitespace-pre-wrap break-words bg-zinc-50 rounded-md p-2 border border-zinc-100 max-h-40 overflow-y-auto">
-                                  {formatAnswer(q.answer)}
-                                </pre>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </Modal>
+      <div className="mt-5 space-y-3">
+        {loading ? (
+          <div className="flex justify-center py-14">
+            <Loader2 className="h-7 w-7 animate-spin text-zinc-400" />
+          </div>
+        ) : error ? (
+          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
+        ) : data && data.engagements.length === 0 ? (
+          <p
+            className="rounded-xl border border-zinc-200 bg-white px-4 py-6 text-sm text-zinc-500"
+            data-testid="journey-empty"
+          >
+            This user is not enrolled in any engagement.
+          </p>
+        ) : (
+          data?.engagements.map((engagement) => (
+            <EngagementRow
+              key={engagement.engagement_id}
+              engagement={engagement}
+              open={openIds.has(engagement.engagement_id)}
+              onToggle={() =>
+                setOpenIds((cur) => {
+                  const next = new Set(cur);
+                  if (next.has(engagement.engagement_id)) next.delete(engagement.engagement_id);
+                  else next.add(engagement.engagement_id);
+                  return next;
+                })
+              }
+            />
+          ))
+        )}
+      </div>
     </div>
   );
 }

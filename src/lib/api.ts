@@ -1065,7 +1065,73 @@ export interface ParticipantJourneyDetail {
   categories: ParticipantJourneyCategoryBlock[];
 }
 
+/** User Journey page: one config-driven journey per engagement (backend user_journey module). */
+export type UserJourneyLineState = "done" | "pending" | "failed";
+export type UserJourneyStepState = "completed" | "in_progress" | "pending" | "failed";
+export type UserJourneyStatus = "completed" | "needs_attention" | "in_progress" | "not_started";
+
+/** One row of the notification log under the Notifications line. */
+export interface UserJourneyNotificationItem {
+  notification_id: number;
+  channel: string | null;
+  status: string | null;
+  /** Notification service display name (falls back to the service key). */
+  service: string | null;
+  service_key: string | null;
+  completed_at: string | null;
+}
+
+export interface UserJourneyLine {
+  key: string;
+  kind: "timestamp" | "detail" | "no_timestamp" | "count";
+  state: UserJourneyLineState;
+  text: string;
+  reason: string | null;
+  right: { type: "time" | "date"; value: string } | { type: "done" } | { type: "none" };
+  /** Detail rows (currently the notification log on the "notifications" line). */
+  items?: UserJourneyNotificationItem[];
+}
+
+export interface UserJourneyStep {
+  name: string;
+  state: UserJourneyStepState;
+  done: number;
+  total: number;
+  lines: UserJourneyLine[];
+}
+
+export interface UserJourneyEngagement {
+  engagement_id: number;
+  engagement_name: string | null;
+  engagement_code: string | null;
+  engagement_type: string | null;
+  engagement_type_name: string;
+  engagement_status: string | null;
+  combination: {
+    engagement_type: string | null;
+    blood_collection_type: string | null;
+    payment_type: string | null;
+    consultation_mode: string | null;
+  };
+  summary: {
+    booked_at: string | null;
+    collection_date: string | null;
+    consultation_date: string | null;
+    consultation_slot: string | null;
+  };
+  journey: { name: string; key: string; status: UserJourneyStatus; steps: UserJourneyStep[] } | null;
+  unsupported_reason: string | null;
+}
+
+export interface UserJourneyResponse {
+  user_id: number;
+  user: { user_id: number; first_name: string | null; last_name: string | null; phone: string | null };
+  engagements: UserJourneyEngagement[];
+}
+
 export const participantJourneyApi = {
+  engagementJourneys: (userId: number) =>
+    api.get<{ data: UserJourneyResponse }>(`/users/${userId}/participant-journey/engagements`),
   pageBootstrap: (userId: number, params?: { page?: number; limit?: number }) =>
     api.get<{
       data: { user: UserDetail; journey: ParticipantJourneySummaryData };
