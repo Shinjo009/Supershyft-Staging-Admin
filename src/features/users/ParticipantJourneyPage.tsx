@@ -21,6 +21,7 @@ import {
   formatJourneyTime,
   lineRightText,
 } from "./userJourneyUtils";
+import { StepTracker } from "../journey/JourneyStepTracker";
 
 const JOURNEY_STATUS_DOT: Record<UserJourneyStatus, string> = {
   completed: "bg-green-500",
@@ -35,74 +36,6 @@ const STEP_STATE_TEXT: Record<UserJourneyStepState, string> = {
   pending: "text-zinc-400",
   failed: "text-red-600",
 };
-
-function StepCircle({ state }: { state: UserJourneyStepState }) {
-  if (state === "completed") {
-    return (
-      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-green-300 bg-white">
-        <Check className="h-3 w-3 text-green-600" strokeWidth={3} />
-      </span>
-    );
-  }
-  if (state === "failed") {
-    return (
-      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-red-400 bg-white">
-        <X className="h-3 w-3 text-red-600" strokeWidth={3} />
-      </span>
-    );
-  }
-  if (state === "in_progress") {
-    return (
-      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-amber-300 bg-white ring-4 ring-amber-100">
-        <span className="h-2 w-2 rounded-full bg-amber-500" />
-      </span>
-    );
-  }
-  return <span className="block h-[22px] w-[22px] rounded-full border-2 border-zinc-200 bg-white" />;
-}
-
-function StepTracker({
-  steps,
-  selected,
-  onSelect,
-}: {
-  steps: UserJourneyStep[];
-  selected: number | null;
-  onSelect: (index: number) => void;
-}) {
-  return (
-    <div className="overflow-x-auto pb-1">
-      <ol className="relative flex min-w-[560px]" data-testid="journey-tracker">
-        {steps.map((step, i) => (
-          <li key={step.name} className="relative flex flex-1 flex-col items-center">
-            {i > 0 ? (
-              <span aria-hidden className="absolute right-1/2 top-[10px] h-px w-full bg-zinc-200" />
-            ) : null}
-            <button
-              type="button"
-              onClick={() => onSelect(i)}
-              className="relative z-10 flex flex-col items-center gap-1.5 rounded-md px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
-              aria-pressed={selected === i}
-              aria-label={`${step.name}: ${STEP_STATE_LABEL[step.state]}`}
-              data-testid={`journey-step-${i}`}
-              data-state={step.state}
-            >
-              <StepCircle state={step.state} />
-              <span
-                className={
-                  "text-[11px] sm:text-xs text-center leading-tight " +
-                  (selected === i ? "font-medium text-zinc-900" : "text-zinc-500")
-                }
-              >
-                {step.name}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
 
 function LineIcon({ line }: { line: UserJourneyLine }) {
   if (line.state === "done") return <Check className="h-4 w-4 shrink-0 text-green-600" aria-label="done" />;
@@ -286,6 +219,7 @@ function EngagementRow({
           {journey ? (
             <>
               <StepTracker
+                stateLabel={STEP_STATE_LABEL}
                 steps={journey.steps}
                 selected={selected}
                 onSelect={(i) => setSelected((cur) => (cur === i ? null : i))}

@@ -41,3 +41,6 @@ playwright/.cache/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+/claude outputs
+/e2e

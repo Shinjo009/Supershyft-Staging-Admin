@@ -1129,6 +1129,83 @@ export interface UserJourneyResponse {
   engagements: UserJourneyEngagement[];
 }
 
+/** Camp Journey tab (Engagement page): config driven steps for a B2B camp engagement. */
+export type CampJourneyLineState = "done" | "partial" | "pending";
+export type CampJourneyStepState = "completed" | "in_progress" | "pending";
+export type CampJourneyStatus = "completed" | "in_progress" | "not_started";
+
+export type CampJourneyRight =
+  | { type: "count"; n: number; d: number }
+  /** A count shown without its total (config show_total: false). */
+  | { type: "number"; n: number }
+  /** Distinct people the message was sent to. Failed sends are not shown. */
+  | { type: "messages"; sent: number }
+  | { type: "time"; value: string }
+  | { type: "date"; value: string }
+  | { type: "done" }
+  | { type: "none" };
+
+export interface CampJourneyLine {
+  key: string;
+  kind: "fact" | "count" | "message" | "date";
+  state: CampJourneyLineState;
+  text: string;
+  sub: string | null;
+  right: CampJourneyRight;
+}
+
+export interface CampJourneyAttentionItem {
+  key: string;
+  n: number;
+  text: string;
+  /** Step key to open when the item is clicked (null when that step is not shown). */
+  goto: string | null;
+}
+
+export interface CampJourneyStep {
+  key: string;
+  name: string;
+  subtitle: string | null;
+  state: CampJourneyStepState;
+  done: number;
+  total: number;
+  lines: CampJourneyLine[];
+  /** Present only on the Closure step. */
+  attention?: CampJourneyAttentionItem[];
+}
+
+export interface CampJourneyHeader {
+  engagement_id: number;
+  name: string | null;
+  code: string | null;
+  status: string | null;
+  organization: string | null;
+  city: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  camp_no: number | null;
+  engagement_type: string | null;
+  engagement_type_name: string | null;
+  payment_type: string | null;
+  consultation_mode: string | null;
+  participants: number;
+  offers_consultation: boolean;
+  offers_bio_ai: boolean;
+}
+
+export interface CampJourneyResponse {
+  engagement_id: number;
+  applies: boolean;
+  reason: string | null;
+  header: CampJourneyHeader;
+  journey: { status: CampJourneyStatus; steps: CampJourneyStep[] } | null;
+}
+
+export const campJourneyApi = {
+  get: (engagementId: number) =>
+    api.get<{ data: CampJourneyResponse }>(`/engagements/${engagementId}/camp-journey`),
+};
+
 export const participantJourneyApi = {
   engagementJourneys: (userId: number) =>
     api.get<{ data: UserJourneyResponse }>(`/users/${userId}/participant-journey/engagements`),
