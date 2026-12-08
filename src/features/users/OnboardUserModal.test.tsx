@@ -120,6 +120,7 @@ describe("OnboardUserModal existing user", () => {
     expect(date).toBeTruthy();
     fireEvent.change(date as HTMLInputElement, { target: { value: "2026-10-20" } });
     fireEvent.change(screen.getByPlaceholderText("e.g. 09:00"), { target: { value: "09:00" } });
+    fireEvent.click(screen.getByLabelText("I consent to share my personal information"));
     fireEvent.click(screen.getByRole("button", { name: "Onboard" }));
 
     await waitFor(() => expect(publicOnboardMock).toHaveBeenCalledTimes(1));
@@ -129,6 +130,7 @@ describe("OnboardUserModal existing user", () => {
     expect(payload).not.toHaveProperty("email");
     expect(payload.blood_collection_date).toBe("2026-10-20");
     expect(payload.blood_collection_time_slot).toBe("09:00");
+    expect(payload.privacypolicy_termsandconditions_consent).toBe(true);
     expect(payload.want_doctor_consultation).toBe(false);
     expect(payload.want_nutritionist_consultation).toBe(false);
     expect(payload.want_doctor_and_nutritionist_consultation).toBe(false);

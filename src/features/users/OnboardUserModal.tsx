@@ -128,6 +128,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
   const [wantDoctor, setWantDoctor] = useState(false);
   const [wantNutritionist, setWantNutritionist] = useState(false);
   const [wantBoth, setWantBoth] = useState(false);
+  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [step2Error, setStep2Error] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -181,6 +182,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     setWantDoctor(false);
     setWantNutritionist(false);
     setWantBoth(false);
+    setPrivacyConsent(false);
     setStep2Error(null);
     setSubmitting(false);
     setSubmitError(null);
@@ -327,6 +329,10 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         return false;
       }
     }
+    if (!privacyConsent) {
+      setStep2Error("Consent to share personal information is required.");
+      return false;
+    }
     return true;
   };
 
@@ -351,6 +357,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         want_nutritionist_consultation: needsConsultation && wantNutritionist,
         want_doctor_and_nutritionist_consultation: needsConsultation && wantBoth,
         questionnaire: null,
+        privacypolicy_termsandconditions_consent: true,
       };
 
       const payload: PublicUserOnboardPayload =
@@ -930,6 +937,16 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                     </label>
                   </div>
                 )}
+
+                <label className="flex items-start gap-2 text-sm text-zinc-700">
+                  <input
+                    type="checkbox"
+                    checked={privacyConsent}
+                    onChange={(e) => setPrivacyConsent(e.target.checked)}
+                    className="mt-0.5 rounded border-zinc-300"
+                  />
+                  I consent to share my personal information
+                </label>
 
                 {step2Error && (
                   <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{step2Error}</div>

@@ -41,3 +41,7 @@ playwright/.cache/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+Claude outputs/
+e2e/engagements/camp-journey.spec.ts
+e2e/fixtures/campJourney.ts

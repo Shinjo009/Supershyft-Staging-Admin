@@ -787,6 +787,7 @@ export interface UserCreate {
   referred_by?: string | null;
   is_participant?: boolean | null;
   status?: string | null;
+  privacypolicy_termsandconditions_consent?: boolean;
 }
 
 export type UserUpdate = UserCreate;
@@ -836,6 +837,7 @@ export interface PublicUserOnboardPayload {
   want_nutritionist_consultation?: boolean | null;
   want_doctor_and_nutritionist_consultation?: boolean | null;
   questionnaire?: Record<string, PublicUserOnboardCategoryQuestionnaire> | null;
+  privacypolicy_termsandconditions_consent?: boolean;
 }
 
 export interface PublicUserOnboardResponse {
