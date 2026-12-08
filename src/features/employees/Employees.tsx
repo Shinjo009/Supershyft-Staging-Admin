@@ -46,23 +46,26 @@ function normalizePhoneDigits(phone: string): string {
   return phone.replace(/\D/g, "");
 }
 
-function phoneMatchesExpertPartner(
-  employeePhone: string,
-  expertPartnerPhones: Set<string>,
-): boolean {
+function phoneMatchesExpertPartner(employeePhone: string, partnerPhone: string): boolean {
   const raw = employeePhone.trim();
-  if (!raw) return false;
-  if (expertPartnerPhones.has(raw)) return true;
+  const partnerRaw = partnerPhone.trim();
+  if (!raw || !partnerRaw) return false;
+  if (raw === partnerRaw) return true;
   const digits = normalizePhoneDigits(raw);
-  if (!digits) return false;
-  for (const partnerPhone of expertPartnerPhones) {
-    const partnerDigits = normalizePhoneDigits(partnerPhone);
-    if (!partnerDigits) continue;
-    if (digits === partnerDigits || digits.endsWith(partnerDigits) || partnerDigits.endsWith(digits)) {
-      return true;
-    }
-  }
-  return false;
+  const partnerDigits = normalizePhoneDigits(partnerRaw);
+  if (!digits || !partnerDigits) return false;
+  return (
+    digits === partnerDigits ||
+    digits.endsWith(partnerDigits) ||
+    partnerDigits.endsWith(digits)
+  );
+}
+
+function expertPartnerSearchQuery(phone: string): string | null {
+  const digits = normalizePhoneDigits(phone);
+  if (digits.length >= 10) return digits.slice(-10);
+  if (digits.length >= 4) return digits;
+  return null;
 }
 
 function departmentLabel(code: string): string {
@@ -138,7 +141,7 @@ export function Employees() {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsSaving, setPermissionsSaving] = useState(false);
   const [selectedDepartments, setSelectedDepartments] = useState<Set<EmployeeDepartmentName>>(new Set());
-  const [expertPartnerPhones, setExpertPartnerPhones] = useState<Set<string>>(new Set());
+  const [expertCampCrewEligible, setExpertCampCrewEligible] = useState(false);
   const [expertPartnersLoading, setExpertPartnersLoading] = useState(false);
 
   useEffect(() => {
@@ -186,29 +189,37 @@ export function Employees() {
 
   useEffect(() => {
     if (!modalOpen || !isFullAdmin) return;
+    const employeePhone = (formData.phone ?? "").trim();
+    const query = expertPartnerSearchQuery(employeePhone);
+    if (!query) {
+      setExpertCampCrewEligible(false);
+      setExpertPartnersLoading(false);
+      return;
+    }
     let cancelled = false;
     setExpertPartnersLoading(true);
-    void partnersApi
-      .list({ role: "expert", status: "active", limit: 500 })
-      .then((res) => {
-        if (cancelled) return;
-        const phones = new Set<string>();
-        for (const row of res.data.data) {
-          const phone = (row.phone ?? "").trim();
-          if (phone) phones.add(phone);
-        }
-        setExpertPartnerPhones(phones);
-      })
-      .catch(() => {
-        if (!cancelled) setExpertPartnerPhones(new Set());
-      })
-      .finally(() => {
-        if (!cancelled) setExpertPartnersLoading(false);
-      });
+    const timer = window.setTimeout(() => {
+      void partnersApi
+        .list({ role: "expert", status: "active", search: query, limit: 100 })
+        .then((res) => {
+          if (cancelled) return;
+          const eligible = res.data.data.some((row) =>
+            phoneMatchesExpertPartner(employeePhone, row.phone ?? ""),
+          );
+          setExpertCampCrewEligible(eligible);
+        })
+        .catch(() => {
+          if (!cancelled) setExpertCampCrewEligible(false);
+        })
+        .finally(() => {
+          if (!cancelled) setExpertPartnersLoading(false);
+        });
+    }, 300);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [modalOpen, isFullAdmin]);
+  }, [modalOpen, isFullAdmin, formData.phone]);
 
   const openAdd = () => {
     setSelected(null);
@@ -226,6 +237,8 @@ export function Employees() {
     setPermissionDraftLoaded(true);
     setPermissionsVersion(1);
     setSelectedDepartments(new Set());
+    setExpertCampCrewEligible(false);
+    setExpertPartnersLoading(false);
     setModalMode("add");
     setModalOpen(true);
   };
@@ -246,6 +259,8 @@ export function Employees() {
     setPermissionDraftLoaded(row.role !== "inferior_admin");
     setPermissionsVersion(row.permissions_version ?? 1);
     setSelectedDepartments(new Set((row.departments ?? []) as EmployeeDepartmentName[]));
+    setExpertCampCrewEligible(false);
+    setExpertPartnersLoading(false);
     setModalMode("edit");
     setModalOpen(true);
     if (row.role === "inferior_admin") {
@@ -753,13 +768,12 @@ export function Employees() {
                   const checked = selectedDepartments.has(opt.value);
                   const hasOps = selectedDepartments.has("ops");
                   const employeePhone = (formData.phone ?? "").trim();
-                  const expertEligible =
-                    opt.value !== "expert_camp_crew" ||
-                    phoneMatchesExpertPartner(employeePhone, expertPartnerPhones);
+                  const hasExpertCampCrew = selectedDepartments.has("expert_camp_crew");
                   const disabled =
                     (opt.value === "ops_camp_crew" && !hasOps) ||
                     (opt.value === "expert_camp_crew" &&
-                      (!employeePhone || expertPartnersLoading || !expertEligible));
+                      !hasExpertCampCrew &&
+                      (!employeePhone || expertPartnersLoading || !expertCampCrewEligible));
                   return (
                     <label
                       key={opt.value}
