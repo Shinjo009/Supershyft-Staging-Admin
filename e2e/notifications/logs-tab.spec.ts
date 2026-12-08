@@ -37,24 +37,47 @@ async function mockNotificationLogsApis(page: Page) {
       return;
     }
 
-    if (url.includes("/notifications/services")) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: [
-            {
-              notification_service_id: 1,
+    if (method === "GET" && request.resourceType() !== "document") {
+      const serviceGetById = url.match(/\/notifications\/services\/(\d+)(?:\?|$)/);
+      if (serviceGetById) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: {
+              notification_service_id: Number(serviceGetById[1]),
               service_key: "bioai_ready",
               display_name: "Bio AI Ready",
               channel: "whatsapp",
-              status: "active",
+              is_active: true,
+              can_delete: true,
             },
-          ],
-          meta: { page: 1, limit: 100, total: 1 },
-        }),
-      });
-      return;
+            meta: {},
+          }),
+        });
+        return;
+      }
+
+      if (/\/notifications\/services(?:\?|$)/.test(url)) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                notification_service_id: 1,
+                service_key: "bioai_ready",
+                display_name: "Bio AI Ready",
+                channel: "whatsapp",
+                is_active: true,
+                can_delete: true,
+              },
+            ],
+            meta: { page: 1, limit: 100, total: 1 },
+          }),
+        });
+        return;
+      }
     }
 
     if (url.includes("/users") && !url.includes("/users/")) {

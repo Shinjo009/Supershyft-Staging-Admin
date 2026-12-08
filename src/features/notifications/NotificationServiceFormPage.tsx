@@ -57,9 +57,8 @@ export function NotificationServiceFormPage({ mode }: { mode: NotificationServic
     setLoading(true);
     setError(null);
     try {
-      const res = await notificationsApi.listServices({ page: 1, limit: 100 });
-      const row = res.data.data.find((s) => s.notification_service_id === serviceId);
-      if (!row) throw new Error("Service not found");
+      const res = await notificationsApi.getService(serviceId);
+      const row = res.data.data;
       setLoadedRow(row);
       setForm(itemToForm(row));
     } catch (err) {

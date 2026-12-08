@@ -5983,6 +5983,10 @@ export const notificationsApi = {
       data: NotificationServiceItem[];
       meta: { page: number; limit: number; total: number };
     }>("/notifications/services", { params }),
+  getService: (notificationServiceId: number) =>
+    api.get<{ data: NotificationServiceItem; meta: Record<string, unknown> }>(
+      `/notifications/services/${notificationServiceId}`
+    ),
   createService: (body: {
     service_key: string;
     display_name: string;

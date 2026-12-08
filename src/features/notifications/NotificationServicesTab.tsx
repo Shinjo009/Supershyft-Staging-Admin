@@ -44,6 +44,7 @@ export function NotificationServicesTab() {
   const [searchQuery, setSearchQuery] = useState("");
   const [channelFilter, setChannelFilter] = useState<ServiceChannelFilter>("");
   const [statusFilter, setStatusFilter] = useState<ServiceStatusFilter>("");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const fetchList = useCallback(async () => {
     setLoading(true);
@@ -78,6 +79,7 @@ export function NotificationServicesTab() {
   }, [channelFilter, data, searchQuery, statusFilter]);
 
   const handleDelete = async (row: NotificationServiceItem) => {
+    if (deletingId != null) return;
     if (
       !window.confirm(
         `Delete service "${row.display_name}" (${row.service_key})? This cannot be undone.`
@@ -85,11 +87,17 @@ export function NotificationServicesTab() {
     ) {
       return;
     }
+    setDeletingId(row.notification_service_id);
+    setError(null);
     try {
       await notificationsApi.deleteService(row.notification_service_id);
       await fetchList();
     } catch (err) {
-      setError(getApiError(err));
+      const message = getApiError(err);
+      setError(message);
+      window.alert(message);
+    } finally {
+      setDeletingId(null);
     }
   };
 
