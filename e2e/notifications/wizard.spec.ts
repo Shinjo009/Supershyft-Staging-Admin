@@ -12,11 +12,11 @@ test.describe("Notification binding wizard", () => {
     await expect(page.getByPlaceholder("Search events…")).toBeVisible();
   });
 
-  test("step 2 lists onboarding assistants recipient", async ({ page }) => {
+  test("step 2 lists camp crew recipient", async ({ page }) => {
     await page.goto("/notifications/notifications/new");
     await page.getByRole("button", { name: /OTP/i }).first().click();
     await expect(page.getByText("Step 2 of 3")).toBeVisible();
-    await expect(page.getByRole("button", { name: /All onboarding assistants/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /All camp crew/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Participant$/i })).toBeVisible();
   });
 

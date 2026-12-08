@@ -55,7 +55,7 @@ export function ConsoleEngagementsPage() {
     ? "All scheduled and running engagements."
     : isOrgManager
       ? "Engagements assigned to you where you are the organization contact person."
-      : "Running engagements assigned to you as an onboarding assistant.";
+      : "Running engagements assigned to you as camp crew.";
 
   const emptyMessage = isAdmin
     ? "No scheduled or running engagements."

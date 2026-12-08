@@ -249,7 +249,7 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
         setError(
           isOrgManager
             ? "You must be assigned to this engagement and be the organization's contact person."
-            : "You must be an onboarding assistant assigned to this engagement."
+            : "You must be camp crew assigned to this engagement."
         );
       } else {
         setErrorKind("generic");

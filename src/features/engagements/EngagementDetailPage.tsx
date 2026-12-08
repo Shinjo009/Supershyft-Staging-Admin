@@ -46,7 +46,7 @@ const DETAIL_TABS = [
   { key: "feedback", label: "Feedback" },
   { key: "notifications", label: "Notifications" },
   { key: "operations", label: "Operations" },
-  { key: "assistants", label: "Onboarding Assistants" },
+  { key: "assistants", label: "Camp Crew" },
 ] as const;
 
 type DetailTab = (typeof DETAIL_TABS)[number]["key"];

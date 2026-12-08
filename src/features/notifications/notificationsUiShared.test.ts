@@ -26,7 +26,7 @@ const catalog: CatalogEventItem[] = [
     default_recipients: ["user", "assistants"],
     trigger_notes: "Enrollment into engagement",
     legacy_event_code: "onboarding",
-    recipient_payload_hints: { assistants: "engagement_id → all onboarding assistants" },
+    recipient_payload_hints: { assistants: "engagement_id → all camp crew" },
   },
   {
     code: "support.ticket_created",

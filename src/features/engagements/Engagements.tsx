@@ -1699,7 +1699,7 @@ export function Engagements({
           </p>
           <p className="text-zinc-500 text-xs mb-4">
             This removes the engagement and all data scoped to it: participants, assessment instances,
-            questionnaire responses, reports, checklists, and onboarding assistant assignments. User accounts
+            questionnaire responses, reports, checklists, and camp crew assignments. User accounts
             are not deleted.
           </p>
           <div className="flex flex-col-reverse sm:flex-row gap-3">

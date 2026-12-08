@@ -79,8 +79,8 @@ export const RECIPIENT_LABELS: Record<string, string> = {
   participant: "Participant",
   members: "Family members",
   booker: "Family booker",
-  assistants: "All onboarding assistants",
-  "oa.all": "All onboarding assistants",
+  assistants: "All camp crew",
+  "oa.all": "All camp crew",
   "assistants.phlebo": "Phlebo assistants",
   "assistants.expert": "Expert assistants",
   "assistants.staff": "Staff assistants",
@@ -88,6 +88,8 @@ export const RECIPIENT_LABELS: Record<string, string> = {
   "departments.ops": "Ops department",
   "departments.tech": "Tech department",
   "departments.design": "Design department",
+  "departments.ops_camp_crew": "Ops camp crew",
+  "departments.expert_camp_crew": "Expert camp crew",
   custom: "Specific phone numbers or emails",
   payload: "Payload contact",
 };
@@ -105,6 +107,8 @@ export const WIZARD_RECIPIENT_TYPES = [
   "departments.ops",
   "departments.tech",
   "departments.design",
+  "departments.ops_camp_crew",
+  "departments.expert_camp_crew",
   "custom",
 ] as const;
 

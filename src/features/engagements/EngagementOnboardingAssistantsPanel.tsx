@@ -461,7 +461,7 @@ export function EngagementOnboardingAssistantsPanel({
         ? "No experts assigned."
         : activeRoleTab === "staff"
           ? "No staff assigned."
-          : "No assistants assigned yet.";
+          : "No camp crew assigned yet.";
 
   return (
     <div className="p-4 space-y-4">
@@ -583,7 +583,7 @@ export function EngagementOnboardingAssistantsPanel({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
             <input
               type="search"
-              placeholder="Search assigned assistants…"
+              placeholder="Search camp crew…"
               value={listSearch}
               onChange={(e) => setListSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"

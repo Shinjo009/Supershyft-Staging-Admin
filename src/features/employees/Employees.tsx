@@ -7,6 +7,7 @@ import { Modal } from "../../shared/ui/Modal";
 import { ExportLogsTab } from "./ExportLogsTab";
 import {
   employeesApi,
+  partnersApi,
   type EmployeeDepartmentName,
   type EmployeeListItem,
   type EmployeeCreate,
@@ -35,9 +36,34 @@ const STAFF_ROLES = [
 
 const DEPARTMENT_OPTIONS: { value: EmployeeDepartmentName; label: string }[] = [
   { value: "ops", label: "Ops" },
+  { value: "ops_camp_crew", label: "Ops Camp Crew" },
+  { value: "expert_camp_crew", label: "Expert Camp Crew" },
   { value: "tech", label: "Tech" },
   { value: "design", label: "Design" },
 ];
+
+function normalizePhoneDigits(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+function phoneMatchesExpertPartner(
+  employeePhone: string,
+  expertPartnerPhones: Set<string>,
+): boolean {
+  const raw = employeePhone.trim();
+  if (!raw) return false;
+  if (expertPartnerPhones.has(raw)) return true;
+  const digits = normalizePhoneDigits(raw);
+  if (!digits) return false;
+  for (const partnerPhone of expertPartnerPhones) {
+    const partnerDigits = normalizePhoneDigits(partnerPhone);
+    if (!partnerDigits) continue;
+    if (digits === partnerDigits || digits.endsWith(partnerDigits) || partnerDigits.endsWith(digits)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function departmentLabel(code: string): string {
   return DEPARTMENT_OPTIONS.find((d) => d.value === code)?.label ?? code;
@@ -112,6 +138,8 @@ export function Employees() {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionsSaving, setPermissionsSaving] = useState(false);
   const [selectedDepartments, setSelectedDepartments] = useState<Set<EmployeeDepartmentName>>(new Set());
+  const [expertPartnerPhones, setExpertPartnerPhones] = useState<Set<string>>(new Set());
+  const [expertPartnersLoading, setExpertPartnersLoading] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
@@ -155,6 +183,32 @@ export function Employees() {
   useEffect(() => {
     setPage(1);
   }, [debouncedSearch, statusFilter]);
+
+  useEffect(() => {
+    if (!modalOpen || !isFullAdmin) return;
+    let cancelled = false;
+    setExpertPartnersLoading(true);
+    void partnersApi
+      .list({ role: "expert", status: "active", limit: 500 })
+      .then((res) => {
+        if (cancelled) return;
+        const phones = new Set<string>();
+        for (const row of res.data.data) {
+          const phone = (row.phone ?? "").trim();
+          if (phone) phones.add(phone);
+        }
+        setExpertPartnerPhones(phones);
+      })
+      .catch(() => {
+        if (!cancelled) setExpertPartnerPhones(new Set());
+      })
+      .finally(() => {
+        if (!cancelled) setExpertPartnersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modalOpen, isFullAdmin]);
 
   const openAdd = () => {
     setSelected(null);
@@ -691,31 +745,56 @@ export function Employees() {
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-2">Departments</label>
               <p className="text-xs text-zinc-500 mb-2">
-                Ops members are auto-assigned as onboarding assistants on new engagements.
+                Ops Camp Crew members are auto-assigned as camp crew on new engagements; Expert Camp Crew
+                members auto-assign their linked expert partners.
               </p>
               <div className="flex flex-wrap gap-3">
                 {DEPARTMENT_OPTIONS.map((opt) => {
                   const checked = selectedDepartments.has(opt.value);
+                  const hasOps = selectedDepartments.has("ops");
+                  const employeePhone = (formData.phone ?? "").trim();
+                  const expertEligible =
+                    opt.value !== "expert_camp_crew" ||
+                    phoneMatchesExpertPartner(employeePhone, expertPartnerPhones);
+                  const disabled =
+                    (opt.value === "ops_camp_crew" && !hasOps) ||
+                    (opt.value === "expert_camp_crew" &&
+                      (!employeePhone || expertPartnersLoading || !expertEligible));
                   return (
-                    <label key={opt.value} className="inline-flex items-center gap-2 text-sm text-zinc-700">
+                    <label
+                      key={opt.value}
+                      className={`inline-flex items-center gap-2 text-sm ${
+                        disabled ? "text-zinc-400" : "text-zinc-700"
+                      }`}
+                    >
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={disabled}
                         onChange={() => {
                           setSelectedDepartments((prev) => {
                             const next = new Set(prev);
-                            if (next.has(opt.value)) next.delete(opt.value);
-                            else next.add(opt.value);
+                            if (next.has(opt.value)) {
+                              next.delete(opt.value);
+                              if (opt.value === "ops") next.delete("ops_camp_crew");
+                            } else {
+                              next.add(opt.value);
+                            }
                             return next;
                           });
                         }}
-                        className="w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                        className="w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 disabled:opacity-50"
                       />
                       {opt.label}
                     </label>
                   );
                 })}
               </div>
+              {isFullAdmin && (formData.phone ?? "").trim() && !expertPartnersLoading ? (
+                <p className="text-xs text-zinc-500 mt-2">
+                  Expert Camp Crew requires this employee&apos;s phone to match an active expert partner.
+                </p>
+              ) : null}
             </div>
           ) : null}
           {formData.role === "inferior_admin" && (

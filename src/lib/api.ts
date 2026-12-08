@@ -1234,7 +1234,12 @@ export type EmployeeRoleValue =
 
 export type StaffEmployeeRoleValue = "admin" | "inferior_admin";
 
-export type EmployeeDepartmentName = "tech" | "design" | "ops";
+export type EmployeeDepartmentName =
+  | "tech"
+  | "design"
+  | "ops"
+  | "ops_camp_crew"
+  | "expert_camp_crew";
 
 export interface EmployeeListItem {
   employee_id: number;

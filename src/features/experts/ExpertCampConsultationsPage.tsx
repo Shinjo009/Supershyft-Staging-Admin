@@ -41,7 +41,7 @@ export function ExpertCampConsultationsPage() {
         <div>
           <h1 className="text-xl font-semibold text-zinc-900">Camp Consultation</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Offline camp engagements where you are assigned as an onboarding assistant.
+            Offline camp engagements where you are assigned as camp crew.
           </p>
         </div>
 
