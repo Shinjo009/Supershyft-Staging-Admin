@@ -10,6 +10,10 @@ import {
   resolvePackageId,
 } from "./diagnosticPackageGroupPicker";
 
+function pg(packageId: number) {
+  return { package_id: packageId };
+}
+
 function row(
   partial: Partial<DiagnosticPackageGroupListItem> & Pick<DiagnosticPackageGroupListItem, "diagnostic_package_id" | "package_name">
 ): DiagnosticPackageGroupListItem {
@@ -25,13 +29,13 @@ describe("mergeGroupRows", () => {
       diagnostic_package_id: 1,
       package_group_id: 10,
       package_name: "Core",
-      package_group: { healthians: 1 },
+      package_group: { healthians: pg(1) },
     });
     const pub = row({
       diagnostic_package_id: 2,
       package_group_id: 10,
       package_name: "Core",
-      package_group: { healthians: 1, orange_health: 2 },
+      package_group: { healthians: pg(1), orange_health: pg(2) },
     });
     const merged = mergeGroupRows([camp, pub]);
     expect(merged).toHaveLength(1);
@@ -44,7 +48,7 @@ describe("resolvePackageId", () => {
     const g = row({
       diagnostic_package_id: 5,
       package_name: "X",
-      package_group: { healthians: 5, orange_health: 9 },
+      package_group: { healthians: pg(5), orange_health: pg(9) },
     });
     expect(resolvePackageId(g, "orange_health")).toBe(9);
   });
@@ -113,7 +117,7 @@ describe("findGroupAndProviderForPackageId", () => {
         diagnostic_package_id: 1,
         package_group_id: 99,
         package_name: "Core",
-        package_group: { healthians: 1, orange_health: 2 },
+        package_group: { healthians: pg(1), orange_health: pg(2) },
       }),
     ];
     const match = findGroupAndProviderForPackageId(groups, 2);

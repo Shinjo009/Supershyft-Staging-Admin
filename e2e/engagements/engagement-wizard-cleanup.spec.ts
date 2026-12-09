@@ -73,7 +73,7 @@ async function mockEditWizard(page: Page, provider: "healthians" | "orange_healt
               package_group_id: 50,
               package_name: provider === "healthians" ? "Healthians pkg" : "Orange pkg",
               diagnostic_provider: provider,
-              package_group: { [provider]: pkgId },
+              package_group: { [provider]: { package_id: pkgId } },
               gender_suitability: "both",
             },
           ],

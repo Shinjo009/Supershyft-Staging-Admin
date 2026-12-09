@@ -1,5 +1,13 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
 import { seedAdminSession } from "./auth";
+import type { PackageGroupMember } from "../../src/lib/api";
+
+export function packageGroupMember(
+  packageId: number,
+  extras?: Omit<PackageGroupMember, "package_id">
+): PackageGroupMember {
+  return { package_id: packageId, ...extras };
+}
 
 export const LIST_ROWS = [
   {
@@ -14,7 +22,10 @@ export const LIST_ROWS = [
     package_for: "public",
     collection_type: "home_collection",
     package_group_id: 501,
-    package_group: { healthians: 101, orange_health: 102 },
+    package_group: {
+      healthians: packageGroupMember(101, { price: 1999, original_price: 2499, discount_percent: 20 }),
+      orange_health: packageGroupMember(102, { price: 2199, original_price: 2699, discount_percent: 18 }),
+    },
     has_unmapped_tests: false,
     warnings: [],
     tags: [],
@@ -32,7 +43,7 @@ export const LIST_ROWS = [
     package_for: "camp",
     collection_type: "centre_visit",
     package_group_id: 601,
-    package_group: { healthians: 201 },
+    package_group: { healthians: packageGroupMember(201, { price: 999, original_price: 1299, discount_percent: 23 }) },
     has_unmapped_tests: false,
     warnings: [],
     tags: [],
@@ -50,7 +61,7 @@ export const LIST_ROWS = [
     package_for: "both",
     collection_type: "home_collection",
     package_group_id: 701,
-    package_group: { orange_health: 301 },
+    package_group: { orange_health: packageGroupMember(301, { price: 1499 }) },
     has_unmapped_tests: false,
     warnings: [],
     tags: [],
@@ -70,7 +81,7 @@ export const CUSTOM_LIST_ROW = {
   package_for: "public" as const,
   collection_type: "home_collection",
   package_group_id: 801,
-  package_group: { healthians: 401 },
+  package_group: { healthians: packageGroupMember(401, { price: 799, original_price: 999, discount_percent: 20 }) },
   has_unmapped_tests: false,
   warnings: [],
   tags: [],

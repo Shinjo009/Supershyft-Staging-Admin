@@ -190,7 +190,7 @@ export async function mockOnboardingSettingsApi(page: Page): Promise<OnboardingS
           diagnostic_provider: "healthians",
           gender_suitability: "unisex",
           package_group_id: 100,
-          package_group: { healthians: 10 },
+          package_group: { healthians: { package_id: 10 } },
           no_of_tests: 2,
           status: "active",
         },

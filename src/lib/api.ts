@@ -4730,10 +4730,18 @@ export interface DiagnosticWarning {
   message: string;
 }
 
+export interface PackageGroupMember {
+  package_id: number;
+  price?: number | null;
+  original_price?: number | null;
+  min_price?: number | null;
+  discount_percent?: number | null;
+}
+
 export interface DiagnosticPackageGroupListItem extends DiagnosticPackageListItem {
   /** Admin groups list only — not present on the public/member slim list. */
   package_for?: "public" | "camp" | "both" | null;
-  package_group: Record<string, number>;
+  package_group: Record<string, PackageGroupMember>;
   has_unmapped_tests?: boolean;
   warnings?: DiagnosticWarning[];
 }

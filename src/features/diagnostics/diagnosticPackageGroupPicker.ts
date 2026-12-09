@@ -38,8 +38,9 @@ export function resolvePackageId(
   providerKey: string
 ): number | undefined {
   const fromMap = row.package_group?.[providerKey];
-  if (fromMap != null && fromMap > 0) {
-    return fromMap;
+  const packageId = fromMap?.package_id;
+  if (packageId != null && packageId > 0) {
+    return packageId;
   }
   const rowProvider = (row.diagnostic_provider ?? "").trim();
   if (rowProvider === providerKey && row.diagnostic_package_id > 0) {
@@ -54,8 +55,8 @@ export function findGroupAndProviderForPackageId(
 ): { groupKey: number; providerKey: string } | null {
   if (packageId == null || packageId <= 0) return null;
   for (const row of groups) {
-    for (const [providerKey, id] of Object.entries(row.package_group ?? {})) {
-      if (Number(id) === Number(packageId)) {
+    for (const [providerKey, member] of Object.entries(row.package_group ?? {})) {
+      if (Number(member.package_id) === Number(packageId)) {
         return { groupKey: groupRowKey(row), providerKey };
       }
     }
