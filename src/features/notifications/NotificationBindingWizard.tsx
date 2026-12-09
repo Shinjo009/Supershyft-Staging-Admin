@@ -615,7 +615,8 @@ export function NotificationBindingWizard() {
   const buildSlots = () =>
     slotValues.map((val, i) => {
       const trimmed = val.trim();
-      const varMatch = /^\{\{(.+)\}\}$/.exec(trimmed);
+      // Accept {{path}} or mistaken [[path]] as a variable source (not a literal).
+      const varMatch = /^\{\{(.+)\}\}$/.exec(trimmed) || /^\[\[(.+)\]\]$/.exec(trimmed);
       if (varMatch) {
         return { index: i + 1, source: varMatch[1].trim() };
       }
