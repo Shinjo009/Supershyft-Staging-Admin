@@ -46,7 +46,7 @@ export function previewValuesForWizardSlots(
   return Array.from({ length: count }, (_, i) => {
     const typed = slotValues[i]?.trim();
     if (typed) {
-      const varMatch = /^\{\{(.+)\}\}$/.exec(typed);
+      const varMatch = /^\{\{([^{}]+)\}\}$/.exec(typed);
       if (varMatch) return placeholderForSource(varMatch[1]);
       return typed;
     }

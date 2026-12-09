@@ -122,14 +122,24 @@ function templateNeedsHeaderDocument(meta: WhatsappTemplateMeta | null, template
   return KNOWN_HEADER_MEDIA_TEMPLATES.has(name);
 }
 
+/** Single {{path}} / [[path]] only — multi-token strings must stay literals. */
+function matchSingleTemplateVar(raw: string): string | null {
+  const trimmed = raw.trim();
+  const mustache = /^\{\{([^{}]+)\}\}$/.exec(trimmed);
+  if (mustache) return mustache[1].trim();
+  const brackets = /^\[\[([^[\]]+)\]\]$/.exec(trimmed);
+  if (brackets) return brackets[1].trim();
+  return null;
+}
+
 function parseTemplateFieldPayload(
   raw: string
 ): { source: string; value?: string | null } | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  const varMatch = /^\{\{(.+)\}\}$/.exec(trimmed);
-  if (varMatch) {
-    return { source: varMatch[1].trim() };
+  const path = matchSingleTemplateVar(trimmed);
+  if (path) {
+    return { source: path };
   }
   return { source: "literal", value: trimmed };
 }
@@ -615,10 +625,11 @@ export function NotificationBindingWizard() {
   const buildSlots = () =>
     slotValues.map((val, i) => {
       const trimmed = val.trim();
-      // Accept {{path}} or mistaken [[path]] as a variable source (not a literal).
-      const varMatch = /^\{\{(.+)\}\}$/.exec(trimmed) || /^\[\[(.+)\]\]$/.exec(trimmed);
-      if (varMatch) {
-        return { index: i + 1, source: varMatch[1].trim() };
+      // Only a single {{path}} / [[path]] is a variable source.
+      // Multi-token rows like {{a}}|{{b}} must stay literals (greedy .+ used to corrupt them).
+      const path = matchSingleTemplateVar(trimmed);
+      if (path) {
+        return { index: i + 1, source: path };
       }
       return { index: i + 1, source: "literal", value: trimmed };
     });
