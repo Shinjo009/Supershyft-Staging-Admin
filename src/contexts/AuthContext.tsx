@@ -342,6 +342,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             permissions: cached.permissions,
             pendingTaskCount: cached.pending_task_count,
           });
+          // Stale-while-revalidate: render from cache, refresh permissions in background.
+          void employeesAuthApi
+            .me()
+            .then((res) => {
+              if (authStorage.getAccessToken() !== token) return;
+              applyFromMePayload(res.data.data);
+            })
+            .catch(() => {
+              // Keep cached profile if background revalidate fails.
+            });
           return;
         }
       }

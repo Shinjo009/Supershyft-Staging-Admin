@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -337,6 +337,7 @@ export function CommandDashboard() {
   const [actionCenterCounts, setActionCenterCounts] = useState<ActionCenterCounts>({});
   const [loadingActionCenter, setLoadingActionCenter] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const overviewAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -432,9 +433,13 @@ export function CommandDashboard() {
   useEffect(() => {
     if (tab !== "overview" || card) return;
     const controller = new AbortController();
+    overviewAbortRef.current = controller;
     void loadOverviewSummary({ signal: controller.signal });
     return () => {
       controller.abort();
+      if (overviewAbortRef.current === controller) {
+        overviewAbortRef.current = null;
+      }
     };
   }, [tab, card, periodParams.period, periodParams.from, periodParams.to, loadOverviewSummary]);
 
@@ -444,7 +449,10 @@ export function CommandDashboard() {
       return;
     }
     registerDashboardRefresh(() => {
-      void loadOverviewSummary({ refresh: true });
+      overviewAbortRef.current?.abort();
+      const controller = new AbortController();
+      overviewAbortRef.current = controller;
+      void loadOverviewSummary({ refresh: true, signal: controller.signal });
     });
     return () => {
       registerDashboardRefresh(null);
