@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight, Loader2 } from "lucide-react";
 
@@ -81,8 +81,6 @@ export function EngagementNotificationSetupPanel({
   const [catalogServices, setCatalogServices] = useState<NotificationServiceItem[]>(
     () => notificationServicesProp ?? []
   );
-  /** After the user removes a slot, never auto-reseed empties back from globals. */
-  const skipAutoSeedRef = useRef(false);
   const resolvedEngagementId = coerceEngagementId(engagementId ?? null);
   const editable = !readOnly && resolvedEngagementId != null;
 
@@ -144,30 +142,9 @@ export function EngagementNotificationSetupPanel({
       setSetup(data);
       onSetupLoaded?.(data);
 
-      // Only auto-seed when the engagement has never been customized. Seeding
-      // whenever *some* event is empty re-created slots right after delete.
-      const hasCustomSlots = engagementHasCustomNotificationSlots(data.events);
-      const hasPlatformDefaults = data.events.some((e) => e.global_bindings.length > 0);
-      const shouldAutoSeed =
-        resolvedEngagementId != null &&
-        !skipAutoSeedRef.current &&
-        !hasCustomSlots &&
-        hasPlatformDefaults;
-      if (shouldAutoSeed) {
-        setSeeding(true);
-        try {
-          const seedRes = await engagementNotificationsApi.seedFromDefaults(resolvedEngagementId);
-          setSetup(seedRes.data.data);
-          onSetupLoaded?.(seedRes.data.data);
-        } catch (seedErr) {
-          setError(
-            getApiError(seedErr) ||
-              "Could not auto-seed from defaults. You can still add bindings manually."
-          );
-        } finally {
-          setSeeding(false);
-        }
-      }
+      // No auto-seed on view: engagements are seeded on create, and re-seeding here brought
+      // back bindings that staff had deleted (and ran even for read-only viewers). Seeding is
+      // explicit via "Use recommended settings".
     } catch (err) {
       setError(getApiError(err));
       setSetup(null);
@@ -267,7 +244,6 @@ export function EngagementNotificationSetupPanel({
     const label = row.notificationLabel;
     if (!window.confirm(`Remove "${label}" for ${row.recipientLabel} on this engagement?`)) return;
     try {
-      skipAutoSeedRef.current = true;
       if (row.servicesOnBinding <= 1) {
         await engagementNotificationsApi.deleteBinding(resolvedEngagementId, row.bindingId);
       } else {
@@ -299,6 +275,7 @@ export function EngagementNotificationSetupPanel({
 
   const ensureEngagementCopies = async (): Promise<EngagementNotificationSetup | null> => {
     if (!resolvedEngagementId) return null;
+    setSeeding(true);
     try {
       const seedRes = await engagementNotificationsApi.seedFromDefaults(resolvedEngagementId);
       const next = seedRes.data.data;
@@ -308,6 +285,8 @@ export function EngagementNotificationSetupPanel({
     } catch (err) {
       setError(getApiError(err));
       return null;
+    } finally {
+      setSeeding(false);
     }
   };
 

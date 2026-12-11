@@ -729,30 +729,18 @@ export function NotificationBindingWizard() {
         if (!recipientType.trim()) {
           throw new Error("Select a recipient for this notification.");
         }
-        if (engagementId > 0) {
-          await engagementNotificationsApi.saveWizard(engagementId, {
-            ...payload,
-            engagement_type_id: null,
-            engagement_binding_id: engagementBindingId ?? null,
-          });
-        } else {
-          navigate(returnTo, {
-            state: {
-              engagementNotificationDraft: {
-                event_code: payload.event_code,
-                notification_services: [
-                  {
-                    service_key:
-                      payload.service.service_key ??
-                      `${payload.event_code.replace(/\./g, "-")}-${payload.service.channel}`,
-                  },
-                ],
-                wizardService: payload.service,
-              },
-            },
-          });
-          return;
+        if (!(engagementId > 0)) {
+          // Nothing reads a draft for an engagement that doesn't exist yet; saving it here was
+          // silently discarded. Engagement notifications are seeded on create and edited after.
+          throw new Error(
+            "Save the engagement first, then configure its notifications from the engagement page."
+          );
         }
+        await engagementNotificationsApi.saveWizard(engagementId, {
+          ...payload,
+          engagement_type_id: null,
+          engagement_binding_id: engagementBindingId ?? null,
+        });
         navigate(returnTo);
         return;
       }

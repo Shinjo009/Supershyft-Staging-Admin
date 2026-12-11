@@ -82,7 +82,7 @@ export function NotificationServicesTab() {
     if (deletingId != null) return;
     if (
       !window.confirm(
-        `Delete service "${row.display_name}" (${row.service_key})? This cannot be undone.`
+        `Delete service "${row.display_name}" (${row.service_key})? If it has already sent messages it is deactivated instead, so its send history is kept.`
       )
     ) {
       return;
@@ -90,8 +90,13 @@ export function NotificationServicesTab() {
     setDeletingId(row.notification_service_id);
     setError(null);
     try {
-      await notificationsApi.deleteService(row.notification_service_id);
+      const res = await notificationsApi.deleteService(row.notification_service_id);
       await fetchList();
+      if (res.data.data.deactivated) {
+        window.alert(
+          `"${row.display_name}" has sent messages before, so it was deactivated instead of deleted. Its send history is kept.`
+        );
+      }
     } catch (err) {
       const message = getApiError(err);
       setError(message);

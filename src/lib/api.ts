@@ -6203,9 +6203,9 @@ export const notificationsApi = {
       };
     }>("/notifications/bulk-delete", { notification_ids: notificationIds }),
   deleteService: (notificationServiceId: number) =>
-    api.delete<{ data: { notification_service_id: number; deleted: boolean } }>(
-      `/notifications/services/${notificationServiceId}`
-    ),
+    api.delete<{
+      data: { notification_service_id: number; deleted: boolean; deactivated?: boolean };
+    }>(`/notifications/services/${notificationServiceId}`),
 };
 
 // Booking flow APIs
