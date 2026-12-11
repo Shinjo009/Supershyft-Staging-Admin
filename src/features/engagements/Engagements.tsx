@@ -42,6 +42,7 @@ import {
   type ChecklistTemplate,
   type ChecklistTask,
   getApiError,
+  getApiErrorDetails,
 } from "../../lib/api";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -959,6 +960,14 @@ export function Engagements({
 
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<EngagementListItem | null>(null);
+  /** Set when the API refused because participants hold lab bookings; the next confirm forces. */
+  const [deleteNeedsForce, setDeleteNeedsForce] = useState(false);
+  const [deleteDialogError, setDeleteDialogError] = useState<string | null>(null);
+  const closeDeleteConfirm = useCallback(() => {
+    setDeleteConfirm(null);
+    setDeleteNeedsForce(false);
+    setDeleteDialogError(null);
+  }, []);
   const [statusChangeTarget, setStatusChangeTarget] = useState<EngagementListItem | null>(null);
   const [statusChangeNext, setStatusChangeNext] = useState<EngagementStatus>("running");
   const [statusChangeSubmitting, setStatusChangeSubmitting] = useState(false);
@@ -1209,11 +1218,19 @@ export function Engagements({
     if (!deleteConfirm || deleteConfirm.engagement_id !== row.engagement_id) return;
     setSubmitting(true);
     try {
-      await engagementsApi.delete(row.engagement_id);
-      setDeleteConfirm(null);
+      await engagementsApi.delete(row.engagement_id, { force: deleteNeedsForce });
+      closeDeleteConfirm();
       fetchList();
     } catch (err) {
-      setError(getApiError(err));
+      const details = getApiErrorDetails(err);
+      if (details.code === "ACTIVE_LAB_BOOKINGS") {
+        setDeleteNeedsForce(true);
+        setDeleteDialogError(
+          `${details.message} Deleting does not cancel those bookings at the lab.`
+        );
+      } else {
+        setDeleteDialogError(details.message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -1598,7 +1615,15 @@ export function Engagements({
             onParticipants={mayEditParticipants ? openParticipants : undefined}
             onOccupiedSlots={openOccupiedSlots}
             onManageChecklists={mayEditChecklists ? (r) => openChecklistModal(r) : undefined}
-            onDelete={mayEditEngagements ? (r) => setDeleteConfirm(r) : undefined}
+            onDelete={
+              mayEditEngagements
+                ? (r) => {
+                    setDeleteNeedsForce(false);
+                    setDeleteDialogError(null);
+                    setDeleteConfirm(r);
+                  }
+                : undefined
+            }
             renderExtraMenuItems={mayEditEngagements ? (row, closeMenu) => (
               <button
                 type="button"
@@ -1691,7 +1716,7 @@ export function Engagements({
       {deleteConfirm && (
         <Modal
           open={!!deleteConfirm}
-          onClose={() => setDeleteConfirm(null)}
+          onClose={closeDeleteConfirm}
           title="Delete Engagement"
         >
           <p className="text-zinc-600 text-sm mb-2">
@@ -1702,16 +1727,17 @@ export function Engagements({
             questionnaire responses, reports, checklists, and camp crew assignments. User accounts
             are not deleted.
           </p>
+          {deleteDialogError && <p className="text-sm text-red-600 mb-4">{deleteDialogError}</p>}
           <div className="flex flex-col-reverse sm:flex-row gap-3">
             <button
               onClick={() => deleteConfirm && handleDelete(deleteConfirm)}
               disabled={submitting}
               className="w-full sm:w-auto px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50"
             >
-              {submitting ? "Deleting..." : "Delete"}
+              {submitting ? "Deleting..." : deleteNeedsForce ? "Delete anyway" : "Delete"}
             </button>
             <button
-              onClick={() => setDeleteConfirm(null)}
+              onClick={closeDeleteConfirm}
               className="w-full sm:w-auto px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-50"
             >
               Cancel

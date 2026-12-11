@@ -62,6 +62,8 @@ export function HomeCollectionRescheduleModal({
   const [landmark, setLandmark] = useState(participant.landmark ?? "");
   const [city, setCity] = useState(participant.city ?? "");
   const [pincode, setPincode] = useState(participant.pin_code ?? "");
+  // Labs reschedule time only; the booked address can't change here (cancel and rebook instead).
+  const addressLocked = Boolean(participant.address?.trim());
   const [step1Loading, setStep1Loading] = useState(false);
   const [step1Error, setStep1Error] = useState<string | null>(null);
 
@@ -289,14 +291,21 @@ export function HomeCollectionRescheduleModal({
 
         {step === 1 && (
           <div className="space-y-3">
+            {addressLocked && (
+              <p className="text-xs text-zinc-500">
+                Rescheduling keeps the booked address. To collect somewhere else, cancel this booking
+                and book again.
+              </p>
+            )}
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1">Address</label>
               <input
                 type="text"
                 value={addressLine}
                 onChange={(e) => setAddressLine(e.target.value)}
+                readOnly={addressLocked}
                 placeholder="Enter full address"
-                className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                className={`w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 ${addressLocked ? "bg-zinc-50 text-zinc-600" : ""}`}
               />
             </div>
             <div>
@@ -305,8 +314,9 @@ export function HomeCollectionRescheduleModal({
                 type="text"
                 value={landmark}
                 onChange={(e) => setLandmark(e.target.value)}
+                readOnly={addressLocked}
                 placeholder="Near..."
-                className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                className={`w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 ${addressLocked ? "bg-zinc-50 text-zinc-600" : ""}`}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -316,8 +326,9 @@ export function HomeCollectionRescheduleModal({
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
+                readOnly={addressLocked}
                   placeholder="City"
-                  className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                  className={`w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 ${addressLocked ? "bg-zinc-50 text-zinc-600" : ""}`}
                 />
               </div>
               <div>
@@ -326,8 +337,9 @@ export function HomeCollectionRescheduleModal({
                   type="text"
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
+                readOnly={addressLocked}
                   placeholder="Pincode"
-                  className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                  className={`w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 ${addressLocked ? "bg-zinc-50 text-zinc-600" : ""}`}
                 />
               </div>
             </div>

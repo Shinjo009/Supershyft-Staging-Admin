@@ -3157,7 +3157,8 @@ export const engagementsApi = {
       `/engagements/${id}/status`,
       { status }
     ),
-  delete: (id: number) =>
+  /** `force` deletes even when participants hold lab bookings (the API otherwise returns 409 ACTIVE_LAB_BOOKINGS). */
+  delete: (id: number, options?: { force?: boolean }) =>
     api.delete<{
       data: {
         engagement_id: number;
@@ -3172,7 +3173,7 @@ export const engagementsApi = {
         deleted_onboarding_assistant_assignments: number;
         deleted_engagement_checklists: number;
       };
-    }>(`/engagements/${id}`),
+    }>(`/engagements/${id}`, options?.force ? { params: { force: true } } : undefined),
   assignParticipantsBatch: (
     engagementId: number,
     payload: { rows: { metsights_record_id: string; phone: string; email: string }[] },
@@ -3889,9 +3890,11 @@ export const participantsApi = {
     api.get<{ data: EngagementBookingSummary }>(
       `/engagements/${engagementId}/booking-summary`
     ),
-  removeFromEngagement: (engagementId: number, userId: number) =>
+  /** `force` removes even when the participant holds a lab booking (the API otherwise returns 409 ACTIVE_LAB_BOOKINGS). */
+  removeFromEngagement: (engagementId: number, userId: number, options?: { force?: boolean }) =>
     api.delete<{ data: { engagement_id: number; user_id: number } }>(
-      `/engagements/${engagementId}/participants/${userId}`
+      `/engagements/${engagementId}/participants/${userId}`,
+      options?.force ? { params: { force: true } } : undefined
     ),
   removeAllFromEngagement: (engagementId: number) =>
     api.delete<{

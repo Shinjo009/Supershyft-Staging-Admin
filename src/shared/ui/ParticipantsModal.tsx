@@ -43,6 +43,7 @@ import {
   engagementAssessmentPackagesApi,
   type EngagementAssessmentPackageSummary,
   getApiError,
+  getApiErrorDetails,
 } from "../../lib/api";
 import { EngagementNotificationModal } from "../../features/engagements/EngagementNotificationModal";
 import {
@@ -920,6 +921,8 @@ export function ParticipantsModal({
   const [deleteSelectedOpen, setDeleteSelectedOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** Set after the API refuses because the participant holds a lab booking; next confirm forces. */
+  const [deleteNeedsForce, setDeleteNeedsForce] = useState(false);
   const [deleteProgress, setDeleteProgress] = useState<{ done: number; total: number } | null>(null);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [loadBloodOpen, setLoadBloodOpen] = useState(false);
@@ -2113,8 +2116,11 @@ export function ParticipantsModal({
     try {
       setDeleteLoading(true);
       setDeleteError(null);
-      await participantsApi.removeFromEngagement(deleteTarget.engagement_id, deleteTarget.user_id);
+      await participantsApi.removeFromEngagement(deleteTarget.engagement_id, deleteTarget.user_id, {
+        force: deleteNeedsForce,
+      });
       setDeleteTarget(null);
+      setDeleteNeedsForce(false);
       setSelectedUserIds((prev) => {
         const next = new Set(prev);
         next.delete(deleteTarget.user_id);
@@ -2123,7 +2129,15 @@ export function ParticipantsModal({
       await fetchParticipants();
       await fetchParticipantStats();
     } catch (err) {
-      setDeleteError(getApiError(err));
+      const details = getApiErrorDetails(err);
+      if (details.code === "ACTIVE_LAB_BOOKINGS") {
+        setDeleteNeedsForce(true);
+        setDeleteError(
+          "This participant has a lab booking. Removing them does not cancel it at the lab — cancel it from the console first, or remove anyway."
+        );
+      } else {
+        setDeleteError(details.message);
+      }
     } finally {
       setDeleteLoading(false);
     }
@@ -2144,14 +2158,19 @@ export function ParticipantsModal({
 
       let succeeded = 0;
       let failed = 0;
+      let blockedByBooking = 0;
 
       for (let i = 0; i < ids.length; i++) {
         const userId = ids[i];
         try {
           await participantsApi.removeFromEngagement(engagementIdForDelete, userId);
           succeeded += 1;
-        } catch {
-          failed += 1;
+        } catch (err) {
+          if (getApiErrorDetails(err).code === "ACTIVE_LAB_BOOKINGS") {
+            blockedByBooking += 1;
+          } else {
+            failed += 1;
+          }
         }
         setDeleteProgress({ done: i + 1, total: ids.length });
       }
@@ -2161,10 +2180,15 @@ export function ParticipantsModal({
       await fetchParticipants();
       await fetchParticipantStats();
 
-      if (failed > 0) {
-        setDeleteError(
-          `Deleted ${succeeded} participant${succeeded === 1 ? "" : "s"}, ${failed} failed.`
-        );
+      if (failed > 0 || blockedByBooking > 0) {
+        const parts = [`Deleted ${succeeded} participant${succeeded === 1 ? "" : "s"}`];
+        if (blockedByBooking > 0) {
+          parts.push(
+            `${blockedByBooking} skipped because they have lab bookings (cancel those from the console first, or delete them one by one)`
+          );
+        }
+        if (failed > 0) parts.push(`${failed} failed`);
+        setDeleteError(`${parts.join(", ")}.`);
       }
     } catch (err) {
       setDeleteError(getApiError(err));
@@ -3564,6 +3588,7 @@ export function ParticipantsModal({
                               type="button"
                               onClick={() => {
                                 setDeleteError(null);
+                                setDeleteNeedsForce(false);
                                 setDeleteTarget(p);
                               }}
                               className="inline-flex items-center justify-center p-2 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -4247,7 +4272,12 @@ export function ParticipantsModal({
       {canDeleteRows && deleteTarget && (
         <Modal
           open={!!deleteTarget}
-          onClose={() => (deleteLoading ? undefined : setDeleteTarget(null))}
+          onClose={() => {
+            if (deleteLoading) return;
+            setDeleteTarget(null);
+            setDeleteNeedsForce(false);
+            setDeleteError(null);
+          }}
           title="Delete Participant Engagement Data"
           maxWidthClassName="max-w-md"
         >
@@ -4268,7 +4298,11 @@ export function ParticipantsModal({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setDeleteTarget(null)}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteNeedsForce(false);
+                  setDeleteError(null);
+                }}
                 className="px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
                 disabled={deleteLoading}
               >
@@ -4281,7 +4315,7 @@ export function ParticipantsModal({
                 disabled={deleteLoading}
               >
                 {deleteLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                Yes, Delete
+                {deleteNeedsForce ? "Remove anyway" : "Yes, Delete"}
               </button>
             </div>
           </div>
