@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DiagnosticPackageBootstrapOption, DiagnosticPackageGroupListItem } from "../../lib/api";
 import { catalogProductOptionLabel } from "./diagnosticPackageFormData";
 import {
@@ -53,6 +53,10 @@ export function DiagnosticPackageGroupProviderSelect({
 
   const [groupKey, setGroupKey] = useState<number | "">("");
   const [providerKey, setProviderKey] = useState<string>("");
+  const groupKeyRef = useRef(groupKey);
+  const providerKeyRef = useRef(providerKey);
+  groupKeyRef.current = groupKey;
+  providerKeyRef.current = providerKey;
 
   useEffect(() => {
     const match = findGroupAndProviderForPackageId(filteredGroups, value ?? null);
@@ -61,7 +65,13 @@ export function DiagnosticPackageGroupProviderSelect({
       setProviderKey(match.providerKey);
       return;
     }
-    if (value == null || value <= 0) {
+    // Selecting a product clears package id until a provider is chosen. Do not wipe
+    // that mid-selection. Only reset when a full selection was cleared by the parent.
+    if (
+      (value == null || value <= 0) &&
+      groupKeyRef.current !== "" &&
+      providerKeyRef.current
+    ) {
       setGroupKey("");
       setProviderKey("");
     }

@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, Loader2, UserRound } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import { UserSearchPicker } from "../../shared/ui/UserSearchPicker";
 import { getTypeConfig } from "../engagements/engagementTypeConfig";
+import {
+  COMPLEMENTARY_CONSULTATION_ONBOARD_HINT,
+  isNonConsultationDiagnosticJourney,
+  packageHasComplementaryConsultation,
+} from "../settings/settingsUtils";
 import { validateNewAccountAge } from "./userAgeValidation";
 import {
   diagnosticPackagesApi,
@@ -95,6 +100,17 @@ function defaultDiagnosticForType(
   return id != null && id > 0 ? id : "";
 }
 
+function resolveInitialEngagementType(
+  types: EngagementTypeItem[],
+  defaults: B2cOnboardingDefaults | null
+): string {
+  const preferred = (defaults?.default_engagement_type_code || "").trim();
+  if (preferred && types.some((t) => t.code === preferred)) {
+    return preferred;
+  }
+  return types[0]?.code || preferred || "bio_ai";
+}
+
 interface Props {
   open: boolean;
   mode: OnboardUserMode;
@@ -142,12 +158,27 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
   const isCreate = mode === "create";
   const resolvedExistingUserId = pickedUserId ?? (mode === "existing" ? userId : null);
 
+  const selectedDiagnosticHasComplementary = useMemo(() => {
+    if (!isNonConsultationDiagnosticJourney(engagementType)) return false;
+    if (diagnosticPackageId === "" || Number(diagnosticPackageId) <= 0) return false;
+    const pkg = diagnosticPackages.find(
+      (p) => p.diagnostic_package_id === Number(diagnosticPackageId)
+    );
+    return packageHasComplementaryConsultation(pkg?.complementary_consultation);
+  }, [engagementType, diagnosticPackageId, diagnosticPackages]);
+
   const applyEngagementType = useCallback(
-    (code: string, defaults: B2cOnboardingDefaults | null = b2cDefaults) => {
+    (
+      code: string,
+      defaults: B2cOnboardingDefaults | null = b2cDefaults,
+      gender?: string | null
+    ) => {
       const config = getTypeConfig(code);
       setEngagementType(code);
+      const resolvedGender =
+        gender !== undefined ? gender : ((user?.gender ?? createForm.gender) || null);
       if (config.needsDiagnostic) {
-        setDiagnosticPackageId(defaultDiagnosticForType(defaults, code, user?.gender));
+        setDiagnosticPackageId(defaultDiagnosticForType(defaults, code, resolvedGender));
       } else {
         setDiagnosticPackageId("");
       }
@@ -157,7 +188,15 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         setWantBoth(false);
       }
     },
-    [b2cDefaults, user?.gender]
+    [b2cDefaults, user?.gender, createForm.gender]
+  );
+
+  const goToBookingStep = useCallback(
+    (gender?: string | null) => {
+      applyEngagementType(engagementType, b2cDefaults, gender);
+      setStep(2);
+    },
+    [applyEngagementType, engagementType, b2cDefaults]
   );
 
   const resetState = useCallback(() => {
@@ -170,7 +209,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     setUserError(null);
     setCreateForm(EMPTY_CREATE_FORM);
     setStep1Error(null);
-    setEngagementType("bio_ai");
+    setEngagementType("");
     setDiagnosticPackages([]);
     setB2cDefaults(null);
     setDiagnosticPackageId("");
@@ -212,15 +251,14 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         setEngagementTypes(types);
         setDiagnosticPackages(pkgs);
         setB2cDefaults(defaults);
-        const hasBioAi = types.some((t) => t.code === "bio_ai");
-        const initialType = hasBioAi ? "bio_ai" : types[0]?.code || "bio_ai";
+        const initialType = resolveInitialEngagementType(types, defaults);
         setEngagementType(initialType);
         if (getTypeConfig(initialType).needsDiagnostic) {
           setDiagnosticPackageId(defaultDiagnosticForType(defaults, initialType));
         } else {
           setDiagnosticPackageId("");
         }
-        return types;
+        return { types, defaults, initialType };
       };
 
       if (mode === "existing") {
@@ -229,9 +267,17 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         setUserError(null);
         setUser(null);
         try {
-          const [userRes] = await Promise.all([usersApi.get(userId), loadShared()]);
+          const [userRes, shared] = await Promise.all([usersApi.get(userId), loadShared()]);
           if (cancelled) return;
-          setUser(userRes.data.data);
+          const loadedUser = userRes.data.data;
+          setUser(loadedUser);
+          if (shared) {
+            applyEngagementType(
+              shared.initialType,
+              shared.defaults,
+              loadedUser.gender
+            );
+          }
         } catch (err) {
           if (!cancelled) setUserError(getApiError(err));
         } finally {
@@ -294,9 +340,10 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     setCreateForm(EMPTY_CREATE_FORM);
     try {
       const res = await usersApi.get(id);
+      const loadedUser = res.data.data;
       setPickedUserId(id);
-      setUser(res.data.data);
-      setStep(2);
+      setUser(loadedUser);
+      goToBookingStep(loadedUser.gender);
     } catch (err) {
       setPickedUserId(null);
       setUser(null);
@@ -721,7 +768,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                           disabled={userLoading || !!userError}
                           onClick={() => {
                             if (!validateCreateStep()) return;
-                            setStep(2);
+                            goToBookingStep(createForm.gender.trim() || null);
                           }}
                           className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50"
                         >
@@ -774,7 +821,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                       <button
                         type="button"
                         disabled={userLoading || !!userError || !user}
-                        onClick={() => setStep(2)}
+                        onClick={() => goToBookingStep(user?.gender)}
                         className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50"
                       >
                         Next
@@ -803,7 +850,9 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                     onChange={(e) => applyEngagementType(e.target.value)}
                     className={inputClass}
                   >
-                    {engagementTypes.length === 0 && <option value="bio_ai">bio_ai</option>}
+                    {engagementTypes.length === 0 && engagementType && (
+                      <option value={engagementType}>{engagementType}</option>
+                    )}
                     {engagementTypes.map((t) => (
                       <option key={t.id} value={t.code}>
                         {t.display_name || t.code}
@@ -822,6 +871,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                       onChange={(e) => {
                         const next = Number(e.target.value);
                         setDiagnosticPackageId(next > 0 ? next : "");
+                        setStep2Error(null);
                       }}
                       className={inputClass}
                     >
@@ -832,6 +882,11 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                         </option>
                       ))}
                     </select>
+                    {selectedDiagnosticHasComplementary ? (
+                      <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        {COMPLEMENTARY_CONSULTATION_ONBOARD_HINT}
+                      </p>
+                    ) : null}
                   </div>
                 )}
 

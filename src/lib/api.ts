@@ -1067,7 +1067,150 @@ export interface ParticipantJourneyDetail {
   categories: ParticipantJourneyCategoryBlock[];
 }
 
+/** User Journey page: one config-driven journey per engagement (backend user_journey module). */
+export type UserJourneyLineState = "done" | "pending" | "failed";
+export type UserJourneyStepState = "completed" | "in_progress" | "pending" | "failed";
+export type UserJourneyStatus = "completed" | "needs_attention" | "in_progress" | "not_started";
+
+/** One row of the notification log under the Notifications line. */
+export interface UserJourneyNotificationItem {
+  notification_id: number;
+  channel: string | null;
+  status: string | null;
+  /** Notification service display name (falls back to the service key). */
+  service: string | null;
+  service_key: string | null;
+  completed_at: string | null;
+}
+
+export interface UserJourneyLine {
+  key: string;
+  kind: "timestamp" | "detail" | "no_timestamp" | "count";
+  state: UserJourneyLineState;
+  text: string;
+  reason: string | null;
+  right: { type: "time" | "date"; value: string } | { type: "done" } | { type: "none" };
+  /** Detail rows (currently the notification log on the "notifications" line). */
+  items?: UserJourneyNotificationItem[];
+}
+
+export interface UserJourneyStep {
+  name: string;
+  state: UserJourneyStepState;
+  done: number;
+  total: number;
+  lines: UserJourneyLine[];
+}
+
+export interface UserJourneyEngagement {
+  engagement_id: number;
+  engagement_name: string | null;
+  engagement_code: string | null;
+  engagement_type: string | null;
+  engagement_type_name: string;
+  engagement_status: string | null;
+  combination: {
+    engagement_type: string | null;
+    blood_collection_type: string | null;
+    payment_type: string | null;
+    consultation_mode: string | null;
+  };
+  summary: {
+    booked_at: string | null;
+    collection_date: string | null;
+    consultation_date: string | null;
+    consultation_slot: string | null;
+  };
+  journey: { name: string; key: string; status: UserJourneyStatus; steps: UserJourneyStep[] } | null;
+  unsupported_reason: string | null;
+}
+
+export interface UserJourneyResponse {
+  user_id: number;
+  user: { user_id: number; first_name: string | null; last_name: string | null; phone: string | null };
+  engagements: UserJourneyEngagement[];
+}
+
+/** Camp Journey tab (Engagement page): config driven steps for a B2B camp engagement. */
+export type CampJourneyLineState = "done" | "partial" | "pending";
+export type CampJourneyStepState = "completed" | "in_progress" | "pending";
+export type CampJourneyStatus = "completed" | "in_progress" | "not_started";
+
+export type CampJourneyRight =
+  | { type: "count"; n: number; d: number }
+  /** A count shown without its total (config show_total: false). */
+  | { type: "number"; n: number }
+  /** Distinct people the message was sent to. Failed sends are not shown. */
+  | { type: "messages"; sent: number }
+  | { type: "time"; value: string }
+  | { type: "date"; value: string }
+  | { type: "done" }
+  | { type: "none" };
+
+export interface CampJourneyLine {
+  key: string;
+  kind: "fact" | "count" | "message" | "date";
+  state: CampJourneyLineState;
+  text: string;
+  sub: string | null;
+  right: CampJourneyRight;
+}
+
+export interface CampJourneyAttentionItem {
+  key: string;
+  n: number;
+  text: string;
+  /** Step key to open when the item is clicked (null when that step is not shown). */
+  goto: string | null;
+}
+
+export interface CampJourneyStep {
+  key: string;
+  name: string;
+  subtitle: string | null;
+  state: CampJourneyStepState;
+  done: number;
+  total: number;
+  lines: CampJourneyLine[];
+  /** Present only on the Closure step. */
+  attention?: CampJourneyAttentionItem[];
+}
+
+export interface CampJourneyHeader {
+  engagement_id: number;
+  name: string | null;
+  code: string | null;
+  status: string | null;
+  organization: string | null;
+  city: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  camp_no: number | null;
+  engagement_type: string | null;
+  engagement_type_name: string | null;
+  payment_type: string | null;
+  consultation_mode: string | null;
+  participants: number;
+  offers_consultation: boolean;
+  offers_bio_ai: boolean;
+}
+
+export interface CampJourneyResponse {
+  engagement_id: number;
+  applies: boolean;
+  reason: string | null;
+  header: CampJourneyHeader;
+  journey: { status: CampJourneyStatus; steps: CampJourneyStep[] } | null;
+}
+
+export const campJourneyApi = {
+  get: (engagementId: number) =>
+    api.get<{ data: CampJourneyResponse }>(`/engagements/${engagementId}/camp-journey`),
+};
+
 export const participantJourneyApi = {
+  engagementJourneys: (userId: number) =>
+    api.get<{ data: UserJourneyResponse }>(`/users/${userId}/participant-journey/engagements`),
   pageBootstrap: (userId: number, params?: { page?: number; limit?: number }) =>
     api.get<{
       data: { user: UserDetail; journey: ParticipantJourneySummaryData };
@@ -4892,6 +5035,12 @@ export const diagnosticPackagesApi = {
     ),
   reorder: (payload: { package_ids: number[] }) =>
     api.patch<{ data: { reordered: boolean } }>("/diagnostic-packages/order", payload),
+  /** Full copy of a package for each selected provider in a new group. Copy starts inactive; price/image blank. */
+  duplicate: (id: number, payload: { providers: string[] }) =>
+    api.post<{ data: { diagnostic_package_id: number; package_name: string; status?: string | null } }>(
+      `/diagnostic-packages/${id}/duplicate`,
+      payload
+    ),
   delete: (id: number) => api.delete(`/diagnostic-packages/${id}`),
   addReason: (id: number, payload: { reason_text: string; display_order?: number }) =>
     api.post<{ data: DiagnosticReason }>(`/diagnostic-packages/${id}/reasons`, payload),

@@ -72,6 +72,7 @@ describe("OnboardUserModal existing user", () => {
     defaultsMock.mockResolvedValue({
       data: {
         data: {
+          default_engagement_type_code: "bio_ai",
           defaults_by_engagement_type: {
             bio_ai: {
               assessment_package_id: 1,
@@ -175,5 +176,77 @@ describe("OnboardUserModal existing user", () => {
     expect(screen.getByText("Want doctor consultation")).toBeInTheDocument();
     expect(screen.getByText("Want nutritionist consultation")).toBeInTheDocument();
     expect(screen.getByText("Want doctor and nutritionist consultation")).toBeInTheDocument();
+  });
+
+  it("prefills engagement type from settings default journey and sends type/diagnostic overrides", async () => {
+    typesMock.mockResolvedValue({
+      data: {
+        data: [
+          { id: 1, code: "bio_ai", display_name: "BioAI", is_active: true },
+          { id: 2, code: "blood_test", display_name: "Blood test", is_active: true },
+        ],
+      },
+    });
+    packagesMock.mockResolvedValue({
+      data: {
+        data: [
+          { diagnostic_package_id: 7, package_name: "Full panel", status: "active" },
+          { diagnostic_package_id: 11, package_name: "Blood only", status: "active" },
+        ],
+      },
+    });
+    defaultsMock.mockResolvedValue({
+      data: {
+        data: {
+          default_engagement_type_code: "blood_test",
+          defaults_by_engagement_type: {
+            bio_ai: {
+              assessment_package_id: 1,
+              diagnostic_package_id: 7,
+              blood_collection_type: null,
+              create_profile_on_metsights: false,
+              enroll_for_fitprint_full: false,
+            },
+            blood_test: {
+              assessment_package_id: 1,
+              diagnostic_package_id: 11,
+              blood_collection_type: null,
+              create_profile_on_metsights: false,
+              enroll_for_fitprint_full: false,
+            },
+          },
+        },
+      },
+    });
+
+    render(
+      <OnboardUserModal open mode="existing" userId={42} onClose={() => {}} onSuccess={() => {}} />
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+
+    const bloodOption = await screen.findByRole("option", { name: "Blood test" });
+    const typeSelect = bloodOption.closest("select") as HTMLSelectElement;
+    await waitFor(() => expect(typeSelect.value).toBe("blood_test"));
+
+    const diagSelect = (await screen.findByRole("option", { name: /Blood only/ })).closest(
+      "select"
+    ) as HTMLSelectElement;
+    expect(diagSelect.value).toBe("11");
+
+    fireEvent.change(typeSelect, { target: { value: "bio_ai" } });
+    await waitFor(() => expect(typeSelect.value).toBe("bio_ai"));
+    await waitFor(() => expect(diagSelect.value).toBe("7"));
+
+    fireEvent.change(diagSelect, { target: { value: "11" } });
+    const date = document.body.querySelector('input[type="date"]');
+    fireEvent.change(date as HTMLInputElement, { target: { value: "2026-10-20" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. 09:00"), { target: { value: "09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Onboard" }));
+
+    await waitFor(() => expect(publicOnboardMock).toHaveBeenCalledTimes(1));
+    const payload = publicOnboardMock.mock.calls[0][0] as PublicUserOnboardPayload;
+    expect(payload.engagement_type).toBe("bio_ai");
+    expect(payload.diagnostic_package_id).toBe(11);
   });
 });

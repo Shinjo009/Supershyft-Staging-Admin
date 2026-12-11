@@ -26,6 +26,8 @@ import {
 } from "./EngagementViewTabs";
 import { buildIntegrationLogsPath } from "../integration-logs/integrationSyncLogsUtils";
 import { formatEngagementStatusLabel } from "./engagementViewShared";
+import { CampJourneyTab } from "./CampJourneyTab";
+import { isCampJourneyEngagement } from "./campJourneyUtils";
 import {
   engagementChecklistsApi,
   engagementTypesApi,
@@ -42,6 +44,7 @@ import {
 
 const DETAIL_TABS = [
   { key: "overview", label: "Overview" },
+  { key: "camp_journey", label: "Camp Journey" },
   { key: "participants", label: "Participants" },
   { key: "feedback", label: "Feedback" },
   { key: "notifications", label: "Notifications" },
@@ -82,13 +85,20 @@ export function EngagementDetailPage() {
 
   const activeTab = (searchParams.get("tab") as DetailTab | "progress" | null) ?? null;
 
+  // Camp Journey exists only for B2B camps (organization set, camp collection).
+  const showCampJourney = engagement ? isCampJourneyEngagement(engagement) : false;
+  const visibleTabs = useMemo(
+    () => DETAIL_TABS.filter((t) => t.key !== "camp_journey" || showCampJourney),
+    [showCampJourney],
+  );
+
   const resolvedTab: DetailTab = useMemo(() => {
     if (activeTab === "progress") return "overview";
-    if (activeTab && DETAIL_TABS.some((t) => t.key === activeTab)) {
+    if (activeTab && visibleTabs.some((t) => t.key === activeTab)) {
       return activeTab;
     }
     return "overview";
-  }, [activeTab]);
+  }, [activeTab, visibleTabs]);
 
   useEffect(() => {
     if (searchParams.get("tab") === "progress") {
@@ -272,11 +282,13 @@ export function EngagementDetailPage() {
 
       <div className="flex-1 overflow-y-auto min-w-0">
         <div className="flex gap-1 mb-5 border-b border-zinc-200 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-          {DETAIL_TABS.map((tab) => (
+          {visibleTabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setTab(tab.key)}
+              aria-current={resolvedTab === tab.key ? "page" : undefined}
+              data-testid={`engagement-tab-${tab.key}`}
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap ${
                 resolvedTab === tab.key
                   ? "border-zinc-900 text-zinc-900"
@@ -321,6 +333,10 @@ export function EngagementDetailPage() {
                   }
                 />
               </div>
+            ) : null}
+
+            {resolvedTab === "camp_journey" ? (
+              <CampJourneyTab engagementId={engagement.engagement_id} />
             ) : null}
 
             {resolvedTab === "participants" ? (

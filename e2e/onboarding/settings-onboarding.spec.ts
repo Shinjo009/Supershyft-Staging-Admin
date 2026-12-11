@@ -245,6 +245,24 @@ test.describe("B2C onboarding settings (mocked API)", () => {
     await selectJourney(page, "Consultation");
     await expect(typeSaveButton(page)).toHaveText(/^Save Consultation$/);
   });
+
+  test("shows complementary consultation hint only under BioAI packages", async ({ page }) => {
+    const hint =
+      "This package comes with a consultation. Please choose an engagement type that includes consultation";
+    const packages = section(page, "Packages");
+    const defaultJourneyCard = page
+      .getByRole("heading", { name: "Default journey type" })
+      .locator("xpath=ancestor::form[1]");
+
+    const productSelect = packages.locator("select").first();
+    await productSelect.selectOption({ label: /Consult Core/i });
+    const providerSelect = packages.locator("select").nth(1);
+    await providerSelect.selectOption("orange_health");
+
+    await expect(packages.getByText(hint)).toBeVisible();
+    await expect(defaultJourneyCard.getByText(hint)).toHaveCount(0);
+    await expect(page.getByText(hint)).toHaveCount(1);
+  });
 });
 
 test.describe("B2C onboarding settings (staging smoke)", () => {
