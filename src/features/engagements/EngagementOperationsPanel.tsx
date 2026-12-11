@@ -37,6 +37,7 @@ import {
   type EngagementDataCompletenessResponse,
   type EngagementQuestionnaireStatusResponse,
 } from "../../lib/api";
+import { describeChunkFailures, runChunked } from "../../lib/chunkedBulk";
 import {
   METSIGHTS_BLOOD_PACKAGE_CODES,
   estimatePushSeconds,
@@ -45,6 +46,7 @@ import {
 } from "./engagementOperationsUtils";
 import {
   fetchInstancesForPush,
+  formatSkipReasons,
   runPushQuestionnairesBatch,
 } from "./pushQuestionnairesBatch";
 import {
@@ -196,7 +198,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
   const [pushSelectedCategories, setPushSelectedCategories] = useState<string[]>([]);
   const [pushing, setPushing] = useState(false);
   const [pushProgress, setPushProgress] = useState<{ current: number; total: number } | null>(null);
-  const [pushResult, setPushResult] = useState<{ pushed: number; skipped: number; errors: number } | null>(null);
+  const [pushResult, setPushResult] = useState<{ pushed: number; skipped: number; errors: number; messages?: string[]; skipReasons?: Record<string, number> } | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
   const [advSettingsPackages, setAdvSettingsPackages] = useState<EngagementAssessmentPackageSummary[]>([]);
   const [advSettingsLoading, setAdvSettingsLoading] = useState(false);
@@ -208,6 +210,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
     skipped: number;
     errors: number;
     messages: string[];
+    skipReasons?: Record<string, number>;
   } | null>(null);
   const [draftBloodError, setDraftBloodError] = useState<string | null>(null);
   const [reloadProviderBloodOpen, setReloadProviderBloodOpen] = useState(false);
@@ -408,6 +411,8 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         pushed: result.pushed,
         skipped: result.skipped,
         errors: result.errors,
+        messages: result.errorMessages,
+        skipReasons: result.skipReasons,
       });
       if (result.errors > 0 && result.pushed === 0 && result.skipped === 0) {
         setPushError(
@@ -470,6 +475,13 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
       let skipped = 0;
       let errors = 0;
       const messages: string[] = [];
+      // Expected per-participant skips (no report yet, no record id...) share a 422 code with
+      // config problems, so every reason is counted and shown rather than hidden (JRN-8).
+      const skipReasons: Record<string, number> = {};
+      const noteSkip = (reason: string) => {
+        skipped += 1;
+        skipReasons[reason] = (skipReasons[reason] ?? 0) + 1;
+      };
 
       if (total === 0) {
         setDraftBloodResult({ drafted: 0, skipped: 0, errors: 0, messages: [] });
@@ -487,12 +499,12 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           if (count > 0) {
             drafted += 1;
           } else {
-            skipped += 1;
+            noteSkip("no blood values to draft");
           }
         } catch (err) {
           const details = getApiErrorDetails(err);
           if (details.status === 422) {
-            skipped += 1;
+            noteSkip(details.message || "not eligible");
           } else {
             errors += 1;
             if (messages.length < 5) {
@@ -502,7 +514,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         }
       }
 
-      setDraftBloodResult({ drafted, skipped, errors, messages });
+      setDraftBloodResult({ drafted, skipped, errors, messages, skipReasons });
       if (errors > 0 && drafted === 0 && skipped === 0) {
         setDraftBloodError(messages.join(" · ") || "Draft failed for all assessments");
       }
@@ -555,17 +567,22 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
 
       setReloadProviderBloodProgress({ current: 0, total: eligibleUserIds.length });
       const chunks = chunkUserIds(eligibleUserIds, RELOAD_BLOOD_CHUNK_SIZE);
-      const chunkResults: ReloadProviderBloodParametersResult[] = [];
-      let completed = 0;
-      for (const chunk of chunks) {
-        const res = await participantsApi.reloadProviderBloodParameters(engagement.engagement_id, {
-          user_ids: chunk,
-        });
-        chunkResults.push(res.data.data);
-        completed += chunk.length;
-        setReloadProviderBloodProgress({ current: completed, total: eligibleUserIds.length });
-      }
+      // Per-chunk errors must not discard chunks the server already committed (JRN-7).
+      const { results: chunkResults, failures } = await runChunked<ReloadProviderBloodParametersResult>(
+        chunks,
+        async (chunk) =>
+          (
+            await participantsApi.reloadProviderBloodParameters(engagement.engagement_id, {
+              user_ids: chunk,
+            })
+          ).data.data,
+        {
+          onProgress: (done, total) => setReloadProviderBloodProgress({ current: done, total }),
+          errorMessage: getApiError,
+        }
+      );
       setReloadProviderBloodResult(mergeReloadProviderBloodResults(chunkResults));
+      setReloadProviderBloodError(describeChunkFailures(failures));
       onEngagementUpdated?.();
     } catch (err) {
       setReloadProviderBloodError(getApiError(err));
@@ -1517,6 +1534,16 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
               {pushResult.errors > 0 && (
                 <div className="text-red-600">Errors: {pushResult.errors}</div>
               )}
+              {pushResult.skipReasons && Object.keys(pushResult.skipReasons).length > 0 && (
+                <div className="text-zinc-500">Skip reasons: {formatSkipReasons(pushResult.skipReasons)}</div>
+              )}
+              {pushResult.messages && pushResult.messages.length > 0 && (
+                <ul className="list-disc pl-5 text-red-600">
+                  {pushResult.messages.map((msg) => (
+                    <li key={msg}>{msg}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
@@ -1599,6 +1626,9 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
               <div className="text-zinc-500">
                 Skipped (no blood report / ineligible / no values): {draftBloodResult.skipped}
               </div>
+              {draftBloodResult.skipReasons && Object.keys(draftBloodResult.skipReasons).length > 0 && (
+                <div className="text-zinc-500">Skip reasons: {formatSkipReasons(draftBloodResult.skipReasons)}</div>
+              )}
               {draftBloodResult.errors > 0 && (
                 <div className="text-red-600">Errors: {draftBloodResult.errors}</div>
               )}

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Search, Loader2, Users, Download, Trash2, AlertTriangle, Bell, X, Pencil, TestTubes, Brain, Send, Clock, ChevronDown, FileX, MousePointerClick } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Modal } from "./Modal";
+import { describeChunkFailures, runChunked } from "../../lib/chunkedBulk";
 import { ParticipantBloodCollectionsDrawer } from "./ParticipantBloodCollectionsDrawer";
 import {
   applyParticipantBookingId,
@@ -54,6 +55,7 @@ import {
 } from "../../features/engagements/engagementOperationsUtils";
 import {
   fetchInstancesForPush,
+  formatSkipReasons,
   runPushQuestionnairesBatch,
 } from "../../features/engagements/pushQuestionnairesBatch";
 import {
@@ -957,7 +959,7 @@ export function ParticipantsModal({
   const [pushSelectedCategories, setPushSelectedCategories] = useState<string[]>([]);
   const [pushingAnswers, setPushingAnswers] = useState(false);
   const [pushProgress, setPushProgress] = useState<{ current: number; total: number } | null>(null);
-  const [pushResult, setPushResult] = useState<{ pushed: number; skipped: number; errors: number } | null>(
+  const [pushResult, setPushResult] = useState<{ pushed: number; skipped: number; errors: number; messages?: string[]; skipReasons?: Record<string, number> } | null>(
     null
   );
   const [pushError, setPushError] = useState<string | null>(null);
@@ -2211,17 +2213,18 @@ export function ParticipantsModal({
       setLoadBloodResult(null);
       setLoadBloodProgress({ current: 0, total: userIds.length });
       const chunks = chunkIds(userIds, LOAD_REPORTS_CHUNK_SIZE);
-      const results: LoadBloodReportsResult[] = [];
-      let completed = 0;
-      for (const chunk of chunks) {
-        const res = await participantsApi.loadBloodReports(source.engagementId, {
-          user_ids: chunk,
-        });
-        results.push(res.data.data);
-        completed += chunk.length;
-        setLoadBloodProgress({ current: completed, total: userIds.length });
-      }
+      // Per-chunk errors must not discard chunks the server already committed (JRN-7).
+      const { results, failures } = await runChunked<LoadBloodReportsResult>(
+        chunks,
+        async (chunk) =>
+          (await participantsApi.loadBloodReports(source.engagementId, { user_ids: chunk })).data.data,
+        {
+          onProgress: (done, total) => setLoadBloodProgress({ current: done, total }),
+          errorMessage: getApiError,
+        }
+      );
       setLoadBloodResult(mergeLoadReportsResults(results));
+      setLoadBloodError(describeChunkFailures(failures));
       await fetchParticipants();
       await fetchParticipantStats();
     } catch (err) {
@@ -2245,17 +2248,18 @@ export function ParticipantsModal({
       setLoadBioaiResult(null);
       setLoadBioaiProgress({ current: 0, total: userIds.length });
       const chunks = chunkIds(userIds, LOAD_REPORTS_CHUNK_SIZE);
-      const results: LoadBioaiReportsResult[] = [];
-      let completed = 0;
-      for (const chunk of chunks) {
-        const res = await participantsApi.loadBioaiReports(source.engagementId, {
-          user_ids: chunk,
-        });
-        results.push(res.data.data);
-        completed += chunk.length;
-        setLoadBioaiProgress({ current: completed, total: userIds.length });
-      }
+      // Per-chunk errors must not discard chunks the server already committed (JRN-7).
+      const { results, failures } = await runChunked<LoadBioaiReportsResult>(
+        chunks,
+        async (chunk) =>
+          (await participantsApi.loadBioaiReports(source.engagementId, { user_ids: chunk })).data.data,
+        {
+          onProgress: (done, total) => setLoadBioaiProgress({ current: done, total }),
+          errorMessage: getApiError,
+        }
+      );
       setLoadBioaiResult(mergeLoadReportsResults(results));
+      setLoadBioaiError(describeChunkFailures(failures));
       await fetchParticipants();
       await fetchParticipantStats();
     } catch (err) {
@@ -2279,17 +2283,18 @@ export function ParticipantsModal({
       setRemoveReportsResult(null);
       setRemoveReportsProgress({ current: 0, total: userIds.length });
       const chunks = chunkIds(userIds, LOAD_REPORTS_CHUNK_SIZE);
-      const results: RemoveReportsResult[] = [];
-      let completed = 0;
-      for (const chunk of chunks) {
-        const res = await participantsApi.removeReports(source.engagementId, {
-          user_ids: chunk,
-        });
-        results.push(res.data.data);
-        completed += chunk.length;
-        setRemoveReportsProgress({ current: completed, total: userIds.length });
-      }
+      // Per-chunk errors must not discard chunks the server already committed (JRN-7).
+      const { results, failures } = await runChunked<RemoveReportsResult>(
+        chunks,
+        async (chunk) =>
+          (await participantsApi.removeReports(source.engagementId, { user_ids: chunk })).data.data,
+        {
+          onProgress: (done, total) => setRemoveReportsProgress({ current: done, total }),
+          errorMessage: getApiError,
+        }
+      );
       setRemoveReportsResult(mergeRemoveReportsResults(results));
+      setRemoveReportsError(describeChunkFailures(failures));
       await fetchParticipants();
       await fetchParticipantStats();
     } catch (err) {
@@ -2383,6 +2388,8 @@ export function ParticipantsModal({
         pushed: result.pushed,
         skipped: result.skipped,
         errors: result.errors,
+        messages: result.errorMessages,
+        skipReasons: result.skipReasons,
       });
       if (result.errors > 0 && result.pushed === 0 && result.skipped === 0) {
         setPushError(result.errorMessages.join(" · ") || "Push failed for all participants");
@@ -4231,6 +4238,16 @@ export function ParticipantsModal({
                 </div>
                 {pushResult.errors > 0 && (
                   <div className="text-red-600">Errors: {pushResult.errors}</div>
+                )}
+                {pushResult.skipReasons && Object.keys(pushResult.skipReasons).length > 0 && (
+                  <div className="text-zinc-500">Skip reasons: {formatSkipReasons(pushResult.skipReasons)}</div>
+                )}
+                {pushResult.messages && pushResult.messages.length > 0 && (
+                  <ul className="list-disc pl-5 text-red-600">
+                    {pushResult.messages.map((msg) => (
+                      <li key={msg}>{msg}</li>
+                    ))}
+                  </ul>
                 )}
               </div>
             )}
