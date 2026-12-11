@@ -1,22 +1,36 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { confirmDialog } from "../../shared/ui/feedback";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
 import { usePermissions } from "../../contexts/PermissionContext";
+import { Modal } from "../../shared/ui/Modal";
 import { PortalMenu } from "../../shared/ui/PortalMenu";
 import { mediaUrl } from "./kit/lib/storyBlocks";
 import {
   blogError,
+  createAuthor,
   createCategory,
   deleteCategory,
   deletePost,
+  listAuthors,
   listCategories,
   listPosts,
   renameCategory,
+  updateAuthor,
+  type BlogAuthor,
   type BlogCategory,
   type ListedPost,
 } from "./blogApi";
+
+type AuthorModalMode = "add" | "edit";
+
+const emptyAuthorForm = () => ({
+  name: "",
+  phone: "",
+  email: "",
+  role: "author" as const,
+});
 
 const PAGE_SIZE = 10;
 
@@ -105,8 +119,22 @@ export function BlogDashboard() {
   const [renameId, setRenameId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [menuId, setMenuId] = useState<number | null>(null);
+  const [authors, setAuthors] = useState<BlogAuthor[]>([]);
+  const [authorModalOpen, setAuthorModalOpen] = useState(false);
+  const [authorModalMode, setAuthorModalMode] = useState<AuthorModalMode>("add");
+  const [selectedAuthor, setSelectedAuthor] = useState<BlogAuthor | null>(null);
+  const [authorForm, setAuthorForm] = useState(emptyAuthorForm);
+  const [authorSubmitting, setAuthorSubmitting] = useState(false);
   const [error, setError] = useState("");
   const loadSeq = useRef(0);
+
+  const loadAuthors = useCallback(async () => {
+    try {
+      setAuthors(await listAuthors());
+    } catch {
+      setAuthors([]);
+    }
+  }, []);
 
   const load = useCallback(
     async (next: { status?: string; category?: string; query?: string; page?: number } = {}) => {
@@ -138,8 +166,9 @@ export function BlogDashboard() {
         published: publishedRows.total,
         draft: draftRows.total,
       });
+      void loadAuthors();
     },
-    [status, category, query, page]
+    [status, category, query, page, loadAuthors]
   );
 
   useEffect(() => {
@@ -225,6 +254,63 @@ export function BlogDashboard() {
       await refresh({ page: nextPage });
     } catch (err) {
       setError(blogError(err));
+    }
+  }
+
+  function openAddAuthor() {
+    setAuthorModalMode("add");
+    setSelectedAuthor(null);
+    setAuthorForm(emptyAuthorForm());
+    setAuthorModalOpen(true);
+  }
+
+  function openEditAuthor(author: BlogAuthor) {
+    setAuthorModalMode("edit");
+    setSelectedAuthor(author);
+    setAuthorForm({
+      name: author.name || "",
+      phone: author.phone || "",
+      email: author.email || "",
+      role: "author",
+    });
+    setAuthorModalOpen(true);
+  }
+
+  async function submitAuthor() {
+    const name = authorForm.name.trim();
+    const phone = authorForm.phone.trim();
+    const email = authorForm.email.trim();
+    if (!name) {
+      setError("Name is required");
+      return;
+    }
+    if (!phone && !email) {
+      setError("Provide at least one of phone or email");
+      return;
+    }
+    setAuthorSubmitting(true);
+    setError("");
+    try {
+      if (authorModalMode === "add") {
+        await createAuthor({
+          name,
+          phone: phone || null,
+          email: email || null,
+          status: "active",
+        });
+      } else if (selectedAuthor) {
+        await updateAuthor(selectedAuthor.author_id, {
+          name,
+          phone: phone || null,
+          email: email || null,
+        });
+      }
+      setAuthorModalOpen(false);
+      await loadAuthors();
+    } catch (err) {
+      setError(blogError(err));
+    } finally {
+      setAuthorSubmitting(false);
     }
   }
 
@@ -412,60 +498,179 @@ export function BlogDashboard() {
         </footer>
       </section>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">Categories</h2>
-        {mayEditCategories ? (
-          <form className="mt-3 flex gap-2" onSubmit={saveCategory}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="rounded-xl border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-zinc-900">Categories</h2>
+          {mayEditCategories ? (
+            <form className="mt-3 flex gap-2" onSubmit={saveCategory}>
+              <input
+                className={`${fieldClass} flex-1`}
+                value={categoryName}
+                onChange={(event) => setCategoryName(event.target.value)}
+                placeholder="New category"
+              />
+              <button type="submit" className="h-10 rounded-lg border border-zinc-300 px-4 text-sm text-zinc-800">
+                Add
+              </button>
+            </form>
+          ) : null}
+          <ul className="mt-3 divide-y divide-zinc-100">
+            {categories.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                {renameId === item.id ? (
+                  <form className="flex flex-1 gap-2" onSubmit={saveRename}>
+                    <input
+                      className={`${fieldClass} flex-1`}
+                      value={renameValue}
+                      onChange={(event) => setRenameValue(event.target.value)}
+                    />
+                    <button type="submit" className="text-zinc-900">
+                      Save
+                    </button>
+                  </form>
+                ) : (
+                  <span className="text-zinc-800">
+                    {item.name} <span className="text-zinc-400">({item.post_count})</span>
+                  </span>
+                )}
+                {mayEditCategories ? (
+                  <span className="flex gap-3 text-zinc-500">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenameId(item.id);
+                        setRenameValue(item.name);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button type="button" className="text-red-600" onClick={() => void removeCategory(item)}>
+                      Delete
+                    </button>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-xl border border-zinc-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-zinc-900">Authors</h2>
+            {mayEditPosts ? (
+              <button
+                type="button"
+                onClick={openAddAuthor}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-zinc-300 px-3 text-sm text-zinc-800"
+              >
+                <Plus className="h-4 w-4" />
+                Add Author
+              </button>
+            ) : null}
+          </div>
+          <ul className="mt-3 divide-y divide-zinc-100">
+            {(() => {
+              const partnerAuthors = authors.filter((author) => author.source !== "employee");
+              if (partnerAuthors.length === 0) {
+                return <li className="py-2 text-sm text-zinc-500">No authors yet.</li>;
+              }
+              return partnerAuthors.map((author) => (
+                <li key={author.author_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate text-zinc-800">{author.name}</p>
+                    <p className="truncate text-xs text-zinc-400">
+                      {[author.email, author.phone].filter(Boolean).join(" · ") || "Author"}
+                    </p>
+                  </div>
+                  {mayEditPosts ? (
+                    <button
+                      type="button"
+                      className="shrink-0 text-zinc-500 hover:text-zinc-900"
+                      onClick={() => openEditAuthor(author)}
+                    >
+                      Edit
+                    </button>
+                  ) : null}
+                </li>
+              ));
+            })()}
+          </ul>
+        </section>
+      </div>
+
+      <Modal
+        open={authorModalOpen}
+        onClose={() => setAuthorModalOpen(false)}
+        title={authorModalMode === "add" ? "Add Author" : "Edit Author"}
+        maxWidthClassName="max-w-lg"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitAuthor();
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">Name *</label>
             <input
-              className={`${fieldClass} flex-1`}
-              value={categoryName}
-              onChange={(event) => setCategoryName(event.target.value)}
-              placeholder="New category"
+              type="text"
+              value={authorForm.name}
+              onChange={(event) => setAuthorForm({ ...authorForm, name: event.target.value })}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-zinc-900"
+              required
             />
-            <button type="submit" className="h-10 rounded-lg border border-zinc-300 px-4 text-sm text-zinc-800">
-              Add
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">Phone</label>
+            <input
+              type="tel"
+              value={authorForm.phone}
+              onChange={(event) => setAuthorForm({ ...authorForm, phone: event.target.value })}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-zinc-900"
+              placeholder="e.g. 9876543210"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">Email</label>
+            <input
+              type="email"
+              value={authorForm.email}
+              onChange={(event) => setAuthorForm({ ...authorForm, email: event.target.value })}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-zinc-900"
+              placeholder="name@example.com"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">Role *</label>
+            <select
+              value={authorForm.role}
+              disabled
+              className="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-700"
+            >
+              <option value="author">Author</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setAuthorModalOpen(false)}
+              className="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700"
+              disabled={authorSubmitting}
+            >
+              Cancel
             </button>
-          </form>
-        ) : null}
-        <ul className="mt-3 divide-y divide-zinc-100">
-          {categories.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-              {renameId === item.id ? (
-                <form className="flex flex-1 gap-2" onSubmit={saveRename}>
-                  <input
-                    className={`${fieldClass} flex-1`}
-                    value={renameValue}
-                    onChange={(event) => setRenameValue(event.target.value)}
-                  />
-                  <button type="submit" className="text-zinc-900">
-                    Save
-                  </button>
-                </form>
-              ) : (
-                <span className="text-zinc-800">
-                  {item.name} <span className="text-zinc-400">({item.post_count})</span>
-                </span>
-              )}
-              {mayEditCategories ? (
-                <span className="flex gap-3 text-zinc-500">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRenameId(item.id);
-                      setRenameValue(item.name);
-                    }}
-                  >
-                    Rename
-                  </button>
-                  <button type="button" className="text-red-600" onClick={() => void removeCategory(item)}>
-                    Delete
-                  </button>
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+            <button
+              type="submit"
+              disabled={authorSubmitting}
+              className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-60"
+            >
+              {authorSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {authorModalMode === "add" ? "Create" : "Save"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

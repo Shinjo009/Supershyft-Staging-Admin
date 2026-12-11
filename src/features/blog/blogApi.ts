@@ -22,12 +22,24 @@ export type BlogCategory = {
   post_count: number;
 };
 
+export type BlogAuthor = {
+  author_id: number;
+  partner_id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  status: string;
+  source?: "partner" | "employee";
+  role_label?: "author" | "admin" | "employee";
+};
+
 export type PostDetail = {
   title: string;
   description: string;
   slug: string;
   status: "draft" | "published";
   category_id: number;
+  author_id?: number | null;
   category?: string | null;
   focus_keyword: string;
   thumbnail_url: string | null;
@@ -79,6 +91,39 @@ export async function deleteCategory(id: number): Promise<void> {
   await api.delete(`/blog/categories/${id}`);
 }
 
+export async function listAuthors(): Promise<BlogAuthor[]> {
+  const { data } = await api.get<Envelope<{ authors: BlogAuthor[] }>>("/blog/authors");
+  return unwrap(data).authors;
+}
+
+export async function createAuthor(payload: {
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  status?: string;
+}): Promise<BlogAuthor> {
+  const { data } = await api.post<Envelope<{ success: boolean; author: BlogAuthor }>>(
+    "/blog/authors",
+    payload
+  );
+  return unwrap(data).author;
+}
+
+export async function updateAuthor(
+  authorId: number,
+  payload: {
+    name: string;
+    phone?: string | null;
+    email?: string | null;
+  }
+): Promise<BlogAuthor> {
+  const { data } = await api.put<Envelope<{ success: boolean; author: BlogAuthor }>>(
+    `/blog/authors/${authorId}`,
+    payload
+  );
+  return unwrap(data).author;
+}
+
 export async function deletePost(id: number): Promise<void> {
   await api.delete(`/blog/posts/${id}`);
 }
@@ -96,6 +141,7 @@ export async function savePost(
     description: string;
     content: StoryBlock[];
     category_id: number;
+    author_id?: number;
     thumbnail_url: string;
     background_color?: string | null;
     background_image_url?: string | null;

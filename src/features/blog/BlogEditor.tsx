@@ -10,12 +10,15 @@ import { authStorage } from "../../lib/authStorage";
 import { usePermissions } from "../../contexts/PermissionContext";
 import { usePageHeader } from "../../layouts/PageHeaderActions";
 import { Modal } from "../../shared/ui/Modal";
+import { AuthorSearchPicker } from "./AuthorSearchPicker";
 import {
   blogError,
   getPost,
+  listAuthors,
   listCategories,
   savePost,
   uploadBlogMedia,
+  type BlogAuthor,
   type BlogCategory,
 } from "./blogApi";
 
@@ -51,6 +54,8 @@ export function BlogEditor() {
   const [status, setStatus] = useState<StoryStatus>("draft");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<BlogCategory[]>([]);
+  const [authors, setAuthors] = useState<BlogAuthor[]>([]);
+  const [authorId, setAuthorId] = useState("");
   const [keywords, setKeywords] = useState<string[]>([]);
   const [keywordDraft, setKeywordDraft] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
@@ -76,12 +81,21 @@ export function BlogEditor() {
 
   useEffect(() => {
     let cancel = false;
-    listCategories()
-      .then(async (rows) => {
+    Promise.all([
+      listCategories(),
+      listAuthors().catch((err: unknown) => {
+        if (!cancel) setError(blogError(err) || "Could not load authors.");
+        return [] as BlogAuthor[];
+      }),
+    ])
+      .then(async ([rows, authorRows]) => {
         if (cancel) return;
         setCategories(rows);
+        setAuthors(authorRows);
         if (!id) {
           if (rows[0]) setCategoryId(String(rows[0].id));
+          setAuthorId("");
+          setAuthorName("");
           return;
         }
         const post = await getPost(id);
@@ -91,13 +105,24 @@ export function BlogEditor() {
         setSlug(post.slug || "");
         setStatus(post.status === "published" ? "published" : "draft");
         setCategoryId(String(post.category_id || rows[0]?.id || ""));
+        const byId =
+          post.author_id != null
+            ? authorRows.find((item) => item.author_id === post.author_id)
+            : undefined;
+        const byName = !byId
+          ? authorRows.find((item) => item.name === post.author_name)
+          : undefined;
+        const matched = byId || byName || authorRows[0];
+        setAuthorId(matched ? String(matched.author_id) : "");
         setKeywords(parseFocusKeywords(post.focus_keyword));
         setKeywordDraft("");
         setThumbnailUrl(post.thumbnail_url || "");
         setBackgroundColor(normalizePaint(post.background_color) || post.background_color || null);
         setBackgroundImageUrl(post.background_image_url || null);
         setInitialContent(post.content || []);
-        setAuthorName(post.author_name?.trim() || authStorage.getProfile()?.name || "");
+        setAuthorName(
+          matched?.name || post.author_name?.trim() || authStorage.getProfile()?.name || ""
+        );
         setPublishedAt(post.published_at ?? null);
         setEditorKey(`post-${id}`);
         setPostId(id);
@@ -157,12 +182,21 @@ export function BlogEditor() {
       setDrawer(true);
       return;
     }
+    if (!authorId) {
+      setSaveState("");
+      setError("Choose an author.");
+      setDrawer(true);
+      return;
+    }
+    const selectedAuthor = authors.find((item) => String(item.author_id) === authorId);
+    if (selectedAuthor) setAuthorName(selectedAuthor.name);
     const body = {
       title: title.trim(),
       slug: slug.trim(),
       description: description.trim(),
       content,
       category_id: Number(categoryId),
+      author_id: Number(authorId),
       thumbnail_url: thumbnailUrl,
       background_color: backgroundColor,
       background_image_url: backgroundImageUrl,
@@ -371,6 +405,22 @@ export function BlogEditor() {
                   ))}
                 </select>
               </label>
+              <div>
+                <p className="text-sm font-medium text-zinc-700">Author</p>
+                <AuthorSearchPicker
+                  authors={authors}
+                  value={authorId}
+                  onChange={(nextId, author) => {
+                    setAuthorId(nextId);
+                    setAuthorName(author?.name || "");
+                  }}
+                />
+                {authors.length === 0 ? (
+                  <span className="mt-1 block text-xs text-zinc-500">
+                    No authors yet. Add partner authors from the Blog Dashboard, or grant employees Blog access.
+                  </span>
+                ) : null}
+              </div>
               <label className="block text-sm font-medium text-zinc-700">
                 Slug
                 <input className={fieldClass} value={slug} onChange={(event) => setSlug(event.target.value)} />
