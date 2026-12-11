@@ -172,6 +172,7 @@ const EMPTY_FORM: UserCreate = {
   referred_by: "",
   is_participant: false,
   status: "active",
+  privacypolicy_termsandconditions_consent: false,
 };
 
 export function Users() {
@@ -471,6 +472,10 @@ export function Users() {
         setError(ageError);
         return;
       }
+      if (!formData.privacypolicy_termsandconditions_consent) {
+        setError("Consent to share personal information is required");
+        return;
+      }
     } else if (
       formData.age != null &&
       formData.age > 0 &&
@@ -510,6 +515,7 @@ export function Users() {
           setSubmitting(false);
           return;
         }
+        payload.privacypolicy_termsandconditions_consent = true;
         await usersApi.create(payload);
       } else if (selected) {
         // Masked values are ignored server-side and keep the stored contact.
@@ -1440,6 +1446,26 @@ export function Users() {
                     Is Participant
                   </label>
                 </div>
+                {modalMode === "add" && (
+                  <div className="flex items-start gap-2 pt-1">
+                    <input
+                      id="privacy_consent"
+                      type="checkbox"
+                      checked={formData.privacypolicy_termsandconditions_consent ?? false}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          privacypolicy_termsandconditions_consent: e.target.checked,
+                        })
+                      }
+                      className="mt-0.5 w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                      required
+                    />
+                    <label htmlFor="privacy_consent" className="text-sm font-medium text-zinc-700">
+                      I consent to share my personal information
+                    </label>
+                  </div>
+                )}
               </div>
             </div>
 
