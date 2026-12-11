@@ -10,7 +10,10 @@ const groups: DiagnosticPackageGroupListItem[] = [
     diagnostic_package_id: 1,
     package_group_id: 99,
     package_name: "Core Panel",
-    package_group: { healthians: 1, orange_health: 2 },
+    package_group: {
+      healthians: { package_id: 1 },
+      orange_health: { package_id: 2 },
+    },
   },
 ];
 

@@ -102,7 +102,13 @@ export async function mockOnboardUserApis(page: Page): Promise<OnboardUserMockSt
       return;
     }
 
-    if (method === "GET" && /\/users(\?|$)/.test(url) && !url.includes("/public/")) {
+    // Match API users list only — not the SPA route `/users`.
+    if (
+      method === "GET" &&
+      (url.includes("/api/") || url.includes(":8000/")) &&
+      /\/users(\?|$)/.test(url) &&
+      !url.includes("/public/")
+    ) {
       await fulfillJson(route, [], { page: 1, limit: 50, total: 0 });
       return;
     }

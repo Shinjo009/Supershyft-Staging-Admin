@@ -27,7 +27,8 @@ test.describe("Onboard User complementary consultation (mocked API)", () => {
 
     await page.locator('input[type="date"]').fill("2026-10-20");
     await page.getByPlaceholder("e.g. 09:00").fill("09:00");
-    await page.getByRole("button", { name: "Onboard" }).click();
+    await page.getByLabel("I consent to share my personal information").check();
+    await page.getByRole("button", { name: "Onboard", exact: true }).click();
 
     await expect(page.getByText(/User onboarded successfully/i)).toBeVisible();
     expect(state.lastOnboardPayload?.engagement_type).toBe("bio_ai");
