@@ -15,13 +15,17 @@ async function fulfillJson(route: Route, data: unknown, status = 200) {
 
 /** Registered after the list fixture, so these handlers take precedence. */
 async function mockCopyApis(page: Page, opts: { fail?: boolean } = {}) {
-  const duplicateCalls: string[] = [];
+  const duplicateBodies: unknown[] = [];
 
   await page.route(
     (url) => /\/diagnostic-packages\/\d+\/duplicate$/.test(url.pathname),
     async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
-      duplicateCalls.push(route.request().url());
+      try {
+        duplicateBodies.push(route.request().postDataJSON());
+      } catch {
+        duplicateBodies.push(null);
+      }
       if (opts.fail) {
         // Same body shape as the backend's AppError handler.
         await fulfillJson(
@@ -39,6 +43,10 @@ async function mockCopyApis(page: Page, opts: { fail?: boolean } = {}) {
           package_name: COPY_NAME,
           status: "inactive",
           bookings_count: 0,
+          price: null,
+          original_price: null,
+          min_price: null,
+          package_image: null,
           package_group_id: 9902,
           is_default_for_group: true,
         },
@@ -69,6 +77,8 @@ async function mockCopyApis(page: Page, opts: { fail?: boolean } = {}) {
         package_name: COPY_NAME,
         status: "inactive",
         bookings_count: 0,
+        price: null,
+        package_image: null,
         package_group_id: 9902,
         package_group: { healthians: COPY_ID },
         about_text: "About text",
@@ -82,7 +92,7 @@ async function mockCopyApis(page: Page, opts: { fail?: boolean } = {}) {
     }
   );
 
-  return { duplicateCalls };
+  return { duplicateBodies };
 }
 
 function actionsFor(page: Page) {
@@ -113,8 +123,8 @@ test.describe("Diagnostic packages: Copy package", () => {
     ]);
   });
 
-  test("Copy opens a confirm popup; Cancel closes it without copying", async ({ page }) => {
-    const { duplicateCalls } = await mockCopyApis(page);
+  test("Copy opens a confirm popup with providers; Cancel closes it without copying", async ({ page }) => {
+    const { duplicateBodies } = await mockCopyApis(page);
     await page.goto("/diagnostics/packages");
 
     await actionsFor(page).getByTestId("diag-packages-action-duplicate").click();
@@ -123,18 +133,29 @@ test.describe("Diagnostic packages: Copy package", () => {
     await expect(dialog).toContainText(SOURCE.package_name);
     await expect(dialog).toContainText(COPY_NAME);
     await expect(dialog).toContainText("Inactive");
+    await expect(dialog.getByTestId("diag-packages-copy-providers")).toBeVisible();
+    await expect(dialog.getByTestId("diag-packages-copy-provider-Healthians")).toBeVisible();
+    await expect(dialog.getByTestId("diag-packages-copy-provider-orange_health")).toBeVisible();
+    await expect(dialog.getByTestId("diag-packages-copy-provider-redcliffe")).toBeVisible();
 
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page).toHaveURL(/\/diagnostics\/packages$/);
-    expect(duplicateCalls).toHaveLength(0);
+    expect(duplicateBodies).toHaveLength(0);
   });
 
-  test("Confirm copies the package and opens the copy's edit page", async ({ page }) => {
-    const { duplicateCalls } = await mockCopyApis(page);
+  test("Confirm copies with selected providers and opens the copy's edit page", async ({ page }) => {
+    const { duplicateBodies } = await mockCopyApis(page);
     await page.goto("/diagnostics/packages");
 
     await actionsFor(page).getByTestId("diag-packages-action-duplicate").click();
+    const dialog = page.getByRole("dialog");
+    // Ensure Redcliffe is also selected so body has multiple providers when source is Healthians.
+    const redcliffe = dialog.getByTestId("diag-packages-copy-provider-redcliffe");
+    if (!(await redcliffe.isChecked())) {
+      await redcliffe.check();
+    }
+
     const duplicateRequest = page.waitForRequest(
       (req) => req.method() === "POST" && req.url().includes("/duplicate")
     );
@@ -144,9 +165,12 @@ test.describe("Diagnostic packages: Copy package", () => {
     expect(new URL(req.url()).pathname).toMatch(
       new RegExp(`/diagnostic-packages/${SOURCE.diagnostic_package_id}/duplicate$`)
     );
+    const body = req.postDataJSON() as { providers?: string[] };
+    expect(body.providers).toEqual(expect.arrayContaining(["redcliffe"]));
+    expect(body.providers?.length).toBeGreaterThanOrEqual(1);
     // Must use the dedicated duplicate endpoint, not the create-with-same-test-groups flow.
-    expect(req.postData() ?? "").not.toContain("copy_test_groups_from_package_id");
-    expect(duplicateCalls).toHaveLength(1);
+    expect(JSON.stringify(body)).not.toContain("copy_test_groups_from_package_id");
+    expect(duplicateBodies).toHaveLength(1);
 
     await expect(page).toHaveURL(new RegExp(`/diagnostics/packages/${COPY_ID}/edit$`));
     await expect(page.getByTestId("diag-package-form-fields")).toBeVisible();
@@ -154,6 +178,23 @@ test.describe("Diagnostic packages: Copy package", () => {
     await expect(
       page.getByTestId("diag-package-form-fields").locator('input[type="text"]').first()
     ).toHaveValue(COPY_NAME);
+  });
+
+  test("Copy is disabled until at least one provider is selected", async ({ page }) => {
+    await mockCopyApis(page);
+    await page.goto("/diagnostics/packages");
+
+    await actionsFor(page).getByTestId("diag-packages-action-duplicate").click();
+    const dialog = page.getByRole("dialog");
+    // Uncheck every provider.
+    for (const value of ["Healthians", "orange_health", "redcliffe"]) {
+      const box = dialog.getByTestId(`diag-packages-copy-provider-${value}`);
+      if (await box.isChecked()) {
+        await box.uncheck();
+      }
+    }
+    await expect(page.getByTestId("diag-packages-copy-confirm-button")).toBeDisabled();
+    await expect(dialog).toContainText("Select at least one provider");
   });
 
   test("Copy failure shows the error in the popup and stays on the list", async ({ page }) => {

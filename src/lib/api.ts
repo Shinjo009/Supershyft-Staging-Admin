@@ -5020,10 +5020,11 @@ export const diagnosticPackagesApi = {
     ),
   reorder: (payload: { package_ids: number[] }) =>
     api.patch<{ data: { reordered: boolean } }>("/diagnostic-packages/order", payload),
-  /** Full copy of a package (fields, metadata, chips, test groups). Copy starts inactive. */
-  duplicate: (id: number) =>
+  /** Full copy of a package for each selected provider in a new group. Copy starts inactive; price/image blank. */
+  duplicate: (id: number, payload: { providers: string[] }) =>
     api.post<{ data: { diagnostic_package_id: number; package_name: string; status?: string | null } }>(
-      `/diagnostic-packages/${id}/duplicate`
+      `/diagnostic-packages/${id}/duplicate`,
+      payload
     ),
   delete: (id: number) => api.delete(`/diagnostic-packages/${id}`),
   addReason: (id: number, payload: { reason_text: string; display_order?: number }) =>

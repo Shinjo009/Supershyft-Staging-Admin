@@ -24,6 +24,19 @@ const SEARCH_DEBOUNCE_MS = 300;
 const PROVIDER_FILTER_OPTIONS = ["healthians", "Healthians", "orange_health", "redcliffe"];
 const GENDER_FILTER_OPTIONS = ["male", "female", "both"];
 const REORDER_FETCH_LIMIT = 100;
+/** Providers offered when duplicating a package (matches create-form options). */
+const COPY_PROVIDER_OPTIONS: { value: string; label: string }[] = [
+  { value: "Healthians", label: "Healthians" },
+  { value: "orange_health", label: "Orange Health" },
+  { value: "redcliffe", label: "Redcliffe" },
+];
+
+function matchCopyProviderValue(provider: string | null | undefined): string | null {
+  const key = (provider ?? "").trim().toLowerCase();
+  if (!key) return null;
+  const match = COPY_PROVIDER_OPTIONS.find((opt) => opt.value.toLowerCase() === key);
+  return match?.value ?? null;
+}
 
 function packageWarningTooltip(
   warnings: DiagnosticWarning[] | undefined,
@@ -79,6 +92,7 @@ export function DiagnosticPackages() {
   const [pendingDeleteRow, setPendingDeleteRow] = useState<DiagnosticPackageGroupListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pendingCopyRow, setPendingCopyRow] = useState<DiagnosticPackageGroupListItem | null>(null);
+  const [copyProviders, setCopyProviders] = useState<string[]>([]);
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
 
@@ -183,20 +197,31 @@ export function DiagnosticPackages() {
 
   const requestCopyPackage = (row: DiagnosticPackageGroupListItem) => {
     setCopyError(null);
+    const preselected = matchCopyProviderValue(row.diagnostic_provider);
+    setCopyProviders(preselected ? [preselected] : []);
     setPendingCopyRow(row);
   };
 
+  const toggleCopyProvider = (value: string) => {
+    setCopyProviders((prev) =>
+      prev.includes(value) ? prev.filter((p) => p !== value) : [...prev, value]
+    );
+  };
+
   const confirmCopyPackage = async () => {
-    if (!pendingCopyRow || copying) return;
+    if (!pendingCopyRow || copying || copyProviders.length === 0) return;
     setCopying(true);
     setCopyError(null);
     try {
-      const res = await diagnosticPackagesApi.duplicate(pendingCopyRow.diagnostic_package_id);
+      const res = await diagnosticPackagesApi.duplicate(pendingCopyRow.diagnostic_package_id, {
+        providers: copyProviders,
+      });
       const newId = res.data.data?.diagnostic_package_id;
       if (!newId) {
         throw new Error("Copy was created but no package id was returned");
       }
       setPendingCopyRow(null);
+      setCopyProviders([]);
       navigate(`/diagnostics/packages/${newId}/edit`);
     } catch (err) {
       setCopyError(getApiError(err));
@@ -482,15 +507,46 @@ export function DiagnosticPackages() {
             <Modal
               open={pendingCopyRow != null}
               onClose={() => {
-                if (!copying) setPendingCopyRow(null);
+                if (!copying) {
+                  setPendingCopyRow(null);
+                  setCopyProviders([]);
+                }
               }}
               title="Copy package"
             >
               <div data-testid="diag-packages-copy-confirm">
-                <p className="text-sm text-zinc-600 mb-4">
-                  Create &ldquo;{pendingCopyRow.package_name} (Copy)&rdquo;? It will be saved as{" "}
-                  <span className="font-medium text-zinc-800">Inactive</span>.
+                <p className="text-sm text-zinc-600 mb-3">
+                  Create &ldquo;{pendingCopyRow.package_name} (Copy)&rdquo; as{" "}
+                  <span className="font-medium text-zinc-800">Inactive</span>? Add price and image
+                  after copying.
                 </p>
+                <fieldset className="mb-4" data-testid="diag-packages-copy-providers">
+                  <legend className="block text-sm font-medium text-zinc-700 mb-2">Providers</legend>
+                  <div className="space-y-2">
+                    {COPY_PROVIDER_OPTIONS.map((opt) => {
+                      const checked = copyProviders.includes(opt.value);
+                      return (
+                        <label
+                          key={opt.value}
+                          className="flex items-center gap-2 text-sm text-zinc-700 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={copying}
+                            onChange={() => toggleCopyProvider(opt.value)}
+                            data-testid={`diag-packages-copy-provider-${opt.value}`}
+                            className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                          />
+                          {opt.label}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {copyProviders.length === 0 ? (
+                    <p className="mt-2 text-xs text-amber-700">Select at least one provider.</p>
+                  ) : null}
+                </fieldset>
                 {copyError ? (
                   <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
                     {copyError}
@@ -499,7 +555,7 @@ export function DiagnosticPackages() {
                 <div className="flex flex-col-reverse sm:flex-row gap-2">
                   <button
                     type="button"
-                    disabled={copying}
+                    disabled={copying || copyProviders.length === 0}
                     onClick={() => void confirmCopyPackage()}
                     data-testid="diag-packages-copy-confirm-button"
                     className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 text-sm font-medium disabled:opacity-50"
@@ -519,7 +575,10 @@ export function DiagnosticPackages() {
                   <button
                     type="button"
                     disabled={copying}
-                    onClick={() => setPendingCopyRow(null)}
+                    onClick={() => {
+                      setPendingCopyRow(null);
+                      setCopyProviders([]);
+                    }}
                     className="px-4 py-2 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50 text-sm font-medium disabled:opacity-50"
                   >
                     Cancel
