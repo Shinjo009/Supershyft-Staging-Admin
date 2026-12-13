@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginAsEmployee } from "../helpers/adminLogin";
 
+const hasStagingPhone = Boolean(process.env.E2E_ADMIN_PHONE?.trim());
+
 async function openFirstServiceDetail(page: Page): Promise<boolean> {
   await page.goto("/notifications/services");
   await expect(page).toHaveURL(/\/notifications\/services/);
@@ -24,6 +26,8 @@ async function openFirstServiceDetail(page: Page): Promise<boolean> {
 }
 
 test.describe("Notification service detail", () => {
+  test.skip(!hasStagingPhone, "Set E2E_ADMIN_PHONE for live staging smoke.");
+
   test.beforeEach(async ({ page }) => {
     await loginAsEmployee(page);
   });

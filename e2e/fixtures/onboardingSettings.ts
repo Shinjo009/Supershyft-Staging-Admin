@@ -216,6 +216,7 @@ export async function mockOnboardingSettingsApi(page: Page): Promise<OnboardingS
           {
             diagnostic_package_id: 10,
             package_name: "Supershyft Core",
+            external_package_code: "HL-CORE-10",
             diagnostic_provider: "healthians",
             gender_suitability: "unisex",
             complementary_consultation: {},
@@ -223,6 +224,7 @@ export async function mockOnboardingSettingsApi(page: Page): Promise<OnboardingS
           {
             diagnostic_package_id: 11,
             package_name: "Consult Core",
+            external_package_code: "OH-CONSULT-11",
             diagnostic_provider: "orange_health",
             gender_suitability: "unisex",
             complementary_consultation: { doctor: true },

@@ -1,9 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { loginAsEmployee } from "../helpers/adminLogin";
 
+const hasStagingPhone = Boolean(process.env.E2E_ADMIN_PHONE?.trim());
+
 const selectableCardBorder = /border-zinc-900/;
 
 test.describe("Notification binding edit (uniform UX)", () => {
+  test.skip(!hasStagingPhone, "Set E2E_ADMIN_PHONE for live staging smoke.");
+
   test.beforeEach(async ({ page }) => {
     await loginAsEmployee(page);
   });

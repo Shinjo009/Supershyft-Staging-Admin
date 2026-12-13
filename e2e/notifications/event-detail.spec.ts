@@ -1,7 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { loginAsEmployee } from "../helpers/adminLogin";
 
+const hasStagingPhone = Boolean(process.env.E2E_ADMIN_PHONE?.trim());
+
 test.describe("Notification event detail", () => {
+  test.skip(!hasStagingPhone, "Set E2E_ADMIN_PHONE for live staging smoke.");
+
   test.beforeEach(async ({ page }) => {
     await loginAsEmployee(page);
   });

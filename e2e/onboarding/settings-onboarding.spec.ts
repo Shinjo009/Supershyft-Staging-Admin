@@ -255,7 +255,10 @@ test.describe("B2C onboarding settings (mocked API)", () => {
       .locator("xpath=ancestor::form[1]");
 
     const productSelect = packages.locator("select").first();
-    await productSelect.selectOption({ label: /Consult Core/i });
+    // selectOption needs the exact label string, not a regex.
+    const consultLabel =
+      (await productSelect.locator("option", { hasText: /Consult Core/i }).first().textContent())?.trim() ?? "";
+    await productSelect.selectOption({ label: consultLabel });
     const providerSelect = packages.locator("select").nth(1);
     await providerSelect.selectOption("orange_health");
 
