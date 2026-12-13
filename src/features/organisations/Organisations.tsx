@@ -1370,7 +1370,17 @@ export function Organisations() {
                 const preset = createdOrgForEngagement;
                 setCreateEngagementPromptOpen(false);
                 setCreatedOrgForEngagement(null);
-                navigate("/engagements", { state: { createEngagementFromOrg: preset } });
+                navigate("/engagements/new", {
+                  state: {
+                    createPreset: preset
+                      ? {
+                          organization_id: preset.organization_id,
+                          engagement_name: preset.orgName ?? "",
+                          city: preset.city ?? "",
+                        }
+                      : null,
+                  },
+                });
               }}
               disabled={submitting}
               className="w-full sm:w-auto px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50"

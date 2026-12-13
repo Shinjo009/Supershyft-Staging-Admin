@@ -1,3 +1,4 @@
+import { todayISO } from "../dashboard/operations/operationsDateUtils";
 import type {
   AssessmentPackage,
   Engagement,
@@ -13,7 +14,7 @@ export function buildDefaultEngagementCreate(
     assessment_packages?: AssessmentPackage[];
   },
 ): EngagementCreate {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const packages = bootstrap?.assessment_packages ?? [];
   // Never pre-pick an organisation: a silent default is easy to miss and creates the camp under the wrong client.
   const nextOrganizationId = preset?.organization_id ?? 0;

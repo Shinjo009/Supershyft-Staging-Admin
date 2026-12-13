@@ -77,10 +77,11 @@ export function SupportTicketDetailPage() {
 
       if (data.user_id) {
         const [userRes, overviewRes] = await Promise.all([
-          usersApi.get(data.user_id),
+          // A deleted or hidden user must not stop the ticket itself from opening.
+          usersApi.get(data.user_id).catch(() => null),
           participantJourneyApi.overview(data.user_id).catch(() => null),
         ]);
-        setUser(userRes.data.data);
+        setUser(userRes ? userRes.data.data : null);
         if (overviewRes) {
           const overview = overviewRes.data.data;
           setEngagementCount(overview.engagements?.length ?? 0);

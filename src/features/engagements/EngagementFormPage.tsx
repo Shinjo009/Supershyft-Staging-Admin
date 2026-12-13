@@ -211,7 +211,7 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
         description: "See what is left to do on the Overview tab.",
         actions: [
           { label: "Assign camp crew", to: `/engagements/${enc}?tab=assistants` },
-          { label: "Add participants", to: `/engagements/${enc}?tab=operations` },
+          { label: "Check messages", to: `/engagements/${enc}?tab=notifications` },
         ],
       });
       navigate(`/engagements/${enc}`);
@@ -231,7 +231,16 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
         const createPayload = buildEngagementCreatePayload(data);
         const created = await engagementsApi.create(createPayload);
         const createdRow = created.data.data as { engagement_id: number; engagement_code?: string };
-        const code = (createdRow.engagement_code ?? "").trim();
+        let code = (createdRow.engagement_code ?? "").trim();
+        if (!code && createdRow.engagement_id) {
+          // Older API builds return only the id; look the code up so we land on the next step.
+          try {
+            const fresh = await engagementsApi.get(createdRow.engagement_id);
+            code = String((fresh.data.data as { engagement_code?: string }).engagement_code ?? "").trim();
+          } catch {
+            code = "";
+          }
+        }
         if (code) {
           toast.success({
             title: `Engagement ${code} created`,
@@ -266,9 +275,15 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
         });
         return false;
       }
+      // Only the Basics step (organisation / dates) decides the camp number. Other steps leave it alone,
+      // so a camp linked by hand (to share an existing camp report) is not silently overwritten.
       await performUpdate(
         engagement.engagement_id,
-        { ...payload, camp_no: nextCampNo },
+        {
+          ...payload,
+          // The API recomputes camp_no when it is missing, so send the current one back explicitly.
+          camp_no: helpers.step === "basics" ? nextCampNo : (engagement.camp_no ?? nextCampNo),
+        },
         code,
         { navigateAway: false, reloadForm: false },
       );

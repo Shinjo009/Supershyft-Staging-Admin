@@ -297,9 +297,9 @@ export function OperationsDashboard({
         rows={paymentRows}
         columns={paymentColumns}
         rowKey={(row) => row.booking_id}
-        onRowClick={() => {
+        onRowClick={(row) => {
           setViewAllKind(null);
-          navigate("/payments/bookings");
+          navigate("/payments/bookings", { state: { viewBookingId: row.booking_id } });
         }}
         matchesSearch={(row, q) =>
           `${row.user_name ?? ""} ${row.entity_name ?? ""} ${row.user_id}`.toLowerCase().includes(q)
@@ -319,7 +319,7 @@ export function OperationsDashboard({
           setViewAllKind(null);
           const userId = notificationUserId(row);
           if (userId != null) navigate(`/users/${userId}/journey`);
-          else navigate("/notifications/notifications");
+          else navigate("/notifications/logs", { state: { statusFilter: "failed" } });
         }}
         matchesSearch={(row, q) =>
           `${recipientLabel(row)} ${row.service_display_name ?? ""} ${row.message ?? ""}`.toLowerCase().includes(q)
@@ -335,9 +335,9 @@ export function OperationsDashboard({
         rows={ticketRows}
         columns={ticketColumns}
         rowKey={(row) => row.ticket_id}
-        onRowClick={() => {
+        onRowClick={(row) => {
           setViewAllKind(null);
-          navigate("/support");
+          navigate(`/support/${row.ticket_id}`);
         }}
         matchesSearch={(row, q) =>
           `${row.ticket_id} ${row.contact_input ?? ""} ${row.query_text ?? ""}`.toLowerCase().includes(q)

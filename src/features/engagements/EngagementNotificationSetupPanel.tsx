@@ -363,6 +363,7 @@ export function EngagementNotificationSetupPanel({
     return map;
   }, [setup, servicesByKey, customized, isLive]);
 
+  const [listFilter, setListFilter] = useState<"all" | "on" | "off">("all");
   const onCount = useMemo(
     () => Array.from(eventRowMeta.values()).filter((m) => m.tone === "on").length,
     [eventRowMeta],
@@ -457,11 +458,30 @@ export function EngagementNotificationSetupPanel({
         </div>
       )}
 
-      <p className="text-xs text-zinc-500">
-        {readOnly
-          ? "Click a message to see who gets it and what it says."
-          : "Click a message to see or change who gets it and what it says."}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-zinc-500">
+          {readOnly
+            ? "Click a message to see who gets it and what it says."
+            : "Click a message to see or change who gets it and what it says."}
+        </p>
+        {events.length > 6 ? (
+          <div className="inline-flex rounded-lg border border-zinc-200 p-0.5 text-xs" role="group" aria-label="Show messages">
+            {(["all", "on", "off"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setListFilter(f)}
+                aria-pressed={listFilter === f}
+                className={`px-2.5 py-1 rounded-md font-medium ${
+                  listFilter === f ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-50"
+                }`}
+              >
+                {f === "all" ? "All" : f === "on" ? "On" : "Not on"}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       {events.length === 0 ? (
         <p className="text-sm text-zinc-500">
@@ -471,12 +491,23 @@ export function EngagementNotificationSetupPanel({
       ) : (
         <div className="space-y-4" data-testid="engagement-notifications-events-list">
           {ENGAGEMENT_NOTIFICATION_SECTION_ORDER.map((section) => {
-            const sectionEvents = groupedEvents?.get(section.id) ?? [];
+            const allSectionEvents = groupedEvents?.get(section.id) ?? [];
+            const sectionOn = allSectionEvents.filter(
+              (e) => eventRowMeta.get(e.event_code)?.tone === "on"
+            ).length;
+            const sectionEvents = allSectionEvents.filter((e) => {
+              if (listFilter === "all") return true;
+              const isOn = eventRowMeta.get(e.event_code)?.tone === "on";
+              return listFilter === "on" ? isOn : !isOn;
+            });
             if (sectionEvents.length === 0) return null;
             return (
               <div key={section.id}>
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-2 flex items-center gap-2">
                   {section.label}
+                  <span className="normal-case tracking-normal font-normal text-zinc-400">
+                    {sectionOn} of {allSectionEvents.length} on
+                  </span>
                 </h4>
                 <div className="border border-zinc-200 rounded-xl overflow-hidden divide-y divide-zinc-100">
                   {sectionEvents.map((event) => {

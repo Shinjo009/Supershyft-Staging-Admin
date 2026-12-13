@@ -100,9 +100,100 @@ Principles: show only what applies, say it in plain words, confirm anything risk
 9. **Replace the remaining two native confirms** (unsaved-changes guards in the provider switchers) once those handlers are made async.
 10. **Housekeeping:** delete `src/shared/ui/DataTable.tsx.bak` and the root `rewrite_datatable.py`. `dashboard/operations/*` appears unused.
 
+## Second pass
+
+### Layout and lists
+- The sidebar and the page scroll separately. A tall sidebar no longer leaves a blank main area.
+- On Engagements, the B2B/B2C tab is in the URL (`?audience=b2c`).
+  - Search covers every status. A note says so.
+  - Search is debounced, and late responses are ignored.
+
+### Creating an engagement (rebuilt: `EngagementCreatePage.tsx`, route `/engagements/new`)
+- One screen with type cards, a searchable company list, dates with 1 day / 2 days / 1 week shortcuts, and a suggested name.
+  - The engagement code is under "More options".
+- The side panel, "Good to know":
+  - same-day camp: "joins an existing camp"
+  - camps within ±2 months
+  - the company's recent engagements
+  - what happens automatically after create
+- It reuses `buildDefaultEngagementCreate` and `buildEngagementCreatePayload`, so the saved data is the same as the old Basics step.
+- **Bug fixed:** `POST /engagements` returned only the id, so the wizard never reached the next step. The API now also returns `engagement_code`, and the UI falls back to a lookup.
+
+### Engagement page
+- "Get this engagement ready":
+  - "Add participants" is removed.
+  - New step, "Set up the camp report" (`CampReportLinkModal`). It offers same-company camps that have a report, within ±2 months or the same year (`campReportCandidates.ts`, unit tested).
+    - "Add to this camp" sets `camp_no`.
+    - Or "Start a camp report".
+- The wizard no longer overwrites a hand-linked `camp_no` on non-Basics steps.
+- **Faster load:**
+  - The page shows once the engagement loads. Reference lists come from a 60s cache (`formBootstrapCached`). Checklists load alongside.
+  - Participants:
+    - The `source` prop is stable, which removes 2–3 duplicate bootstrap calls and table wipes per load.
+    - Late responses are ignored.
+    - Refreshes merge rows instead of duplicating them.
+    - Selection survives infinite scroll.
+    - `xlsx` loads only on export.
+  - API:
+    - Blood bookings come in one query per page (it was one per participant).
+    - Questionnaire status and report flags are computed once per roster request (it was 3× and 2×).
+- Camp days (wizard step 4):
+  - a 3-step guide
+  - "Copy to N other days" (`copyCabinsToDates`, unit tested)
+  - "Pause/Allow booking"
+  - "Close/Reopen this day"
+  - date and cabin counts on the tabs
+- Messages (step 5 and the tab): an All / On / Not on filter and "x of y on" per section.
+
+### Notifications
+- The duplicate "Add notification" button is removed. "Set up automatic message" is permission-gated.
+- Wizard step 3, "What it says":
+  - The options are cards ("Use an existing template" / "Write a new template").
+  - A saved template is read-only with a preview. To change it, the user picks "Make a copy to change" (a new template, only this rule) or "Change it everywhere" (a warning shows, and the Save label says so).
+- Log refresh recomputes "last N hours", so new rows show. Logs ignore late responses.
+
+### Links between records (`shared/ui/links`: `EntityLink`, `entityPath`)
+- Engagement view: camp no → camp page; diagnostic packages → package page.
+- Participant names → journey.
+- Bookings: member and payer → journey.
+- Message logs: recipient → journey; engagement → engagement page.
+- Org and camp engagement lists → engagement page. Camp lists → camp page.
+- Camp page: "Engagements: N" opens the list.
+- Support tickets: the contact links to the person's journey.
+
+### Bugs fixed (from the scan)
+- Console links by code failed after page 1 of engagements. "Open console" went to the generic list.
+- The clinical drawer's journey link was a 404.
+- Back button looped after "create engagement for this organisation".
+- Dashboard rows:
+  - ticket → ticket
+  - payment → booking
+  - failed message → failed logs
+- Users list fetched twice after save.
+- A ticket page crashed when its user could not be loaded.
+- Missing error handling on engagement lookups.
+- The default dates were UTC "today" (wrong before 05:30 IST).
+- Bookings sort kept the current page.
+- On expert requests, a stray row click accepted the request.
+
+### Still open from the scan
+- Same stale-page race (no debounce or guard) on Organisations, Bookings, Experts, Discounts and Users.
+- Client-side search over one page on Support, Checklists, Health metrics and My tasks.
+- Console pagination's first click is ignored.
+- Discount dates are shown in UTC.
+- Re-activating a user sends a partial PUT. Check whether the API replaces the whole record.
+- Empty page after deleting the last row.
+- Validation errors hidden behind modals.
+- Organisations, partners and experts have no detail route, so they cannot be linked yet.
+- Backend perf still open:
+  - `current_blood_booking_subquery` scans the whole table
+  - report flags pull JSONB blobs
+  - bootstrap reruns for page ≥2
+  - the clinical snapshot is engagement-wide
+
 ## How it was verified
 - `tsc -b` is clean.
-- Vitest: 193/193 pass.
+- Vitest: 196/196 pass (includes camp-report candidates and cabin copy).
 - Playwright: full suite 154 passed, 0 failed (19 staging-only specs skipped).
 - No new ESLint errors in any modified file (compared per file against HEAD).
 - E2E specs were updated only where the wording or behaviour changed on purpose:

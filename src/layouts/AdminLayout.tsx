@@ -224,7 +224,7 @@ function AdminLayoutView() {
   };
 
   return (
-    <div className={`flex bg-zinc-50 ${isBlogWriter ? "h-dvh overflow-hidden" : "min-h-screen"}`}>
+    <div className="flex h-dvh overflow-hidden bg-zinc-50">
       {/* Mobile overlay */}
       {!isBlogWriter && mobileMenuOpen && (
         <div
@@ -238,7 +238,7 @@ function AdminLayoutView() {
       {!isBlogWriter ? (
       <aside
         className={`
-          fixed lg:static inset-y-0 left-0 z-50
+          fixed lg:static inset-y-0 left-0 z-50 h-dvh shrink-0
           flex flex-col bg-white border-r border-zinc-200 transition-transform duration-200 ease-out
           ${sidebarCollapsed ? "w-16" : "w-60"}
           ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
@@ -323,7 +323,7 @@ function AdminLayoutView() {
       </aside>
       ) : null}
 
-      <div className={`flex-1 flex flex-col min-w-0 ${isBlogWriter ? "min-h-0" : ""}`}>
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <header
           ref={headerRef}
           className="relative z-30 min-h-14 min-w-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-2 bg-white border-b border-zinc-200 shrink-0"
@@ -442,7 +442,7 @@ function AdminLayoutView() {
           className={
             isBlogWriter
               ? "flex-1 min-h-0 min-w-0 flex flex-col p-0 overflow-hidden"
-              : "flex-1 min-w-0 p-4 sm:p-6 overflow-auto"
+              : "flex-1 min-h-0 min-w-0 p-4 sm:p-6 overflow-auto"
           }
         >
           <Outlet key={location.pathname} />

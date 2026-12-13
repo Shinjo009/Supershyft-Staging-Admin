@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Loader2, Search } from "lucide-react";
-import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
+import { Loader2, Search } from "lucide-react";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
-import { PermissionGate } from "../../contexts/PermissionContext";
 import { notificationBindingsApi, type NotificationBindingItem, getApiError } from "../../lib/api";
 import {
   channelLabel,
@@ -153,15 +151,6 @@ export function NotificationBindingsTab() {
             className="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
           />
         </div>
-        <PageHeaderActions>
-          <PermissionGate category="notifications" taskKey="defaults" action="edit">
-            <HeaderActionButton
-              label="Add notification"
-              icon={Plus}
-              onClick={() => navigate("/notifications/notifications/new")}
-            />
-          </PermissionGate>
-        </PageHeaderActions>
       </div>
 
       {!loading && data.length > 0 ? (

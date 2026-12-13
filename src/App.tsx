@@ -31,6 +31,9 @@ const EngagementDetailPage = lazy(() =>
 const EngagementFormPage = lazy(() =>
   import("./features/engagements/EngagementFormPage").then((m) => ({ default: m.EngagementFormPage }))
 );
+const EngagementCreatePage = lazy(() =>
+  import("./features/engagements/EngagementCreatePage").then((m) => ({ default: m.EngagementCreatePage }))
+);
 const Employees = lazy(() =>
   import("./features/employees/Employees").then((m) => ({ default: m.Employees }))
 );
@@ -387,7 +390,7 @@ function AppRoutes() {
           path="engagements/new"
           element={
             <PermissionRoute category="engagements">
-              <EngagementFormPage mode="add" />
+              <EngagementCreatePage />
             </PermissionRoute>
           }
         />

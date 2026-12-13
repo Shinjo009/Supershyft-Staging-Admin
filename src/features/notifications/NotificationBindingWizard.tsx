@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Callout } from "../../shared/ui/feedback";
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router-dom";
-import { ArrowLeft, Check, ChevronDown, Eye, Loader2, Mail, Maximize2, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Eye, FilePlus2, Library, Loader2, Lock, Mail, Maximize2, MessageCircle, Pencil, Search } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import {
   engagementNotificationsApi,
@@ -248,6 +248,8 @@ export function NotificationBindingWizard() {
   const [emailHtml, setEmailHtml] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
+  // A saved template is shown read-only until the user chooses to copy it or change it everywhere.
+  const [templateLocked, setTemplateLocked] = useState(true);
 
   const isEdit = Boolean(bindingId);
   const isEngagementSlotEdit =
@@ -476,6 +478,7 @@ export function NotificationBindingWizard() {
     (svc: NotificationServiceItem) => {
       applyServiceFromItem(svc, serviceHandlers);
       setServiceMode("reuse");
+      setTemplateLocked(true);
       const tn = (svc.template_name ?? "").trim();
       if (svc.channel === "whatsapp" && tn) {
         void lookupTemplateByName(tn, { showErrors: false });
@@ -496,6 +499,17 @@ export function NotificationBindingWizard() {
     setEmailHtml("");
     setEmailMode("plain");
     if (selectedEvent) setDisplayName(selectedEvent.name);
+  }, [selectedEvent]);
+
+  /** Turn the picked saved template into a brand-new one with the same wording, so edits stay local. */
+  const copySelectedTemplate = useCallback(() => {
+    setEditingServiceId(null);
+    setServiceMode("create");
+    setTemplateLocked(false);
+    setDisplayName((prev) => {
+      const base = prev.trim() || selectedEvent?.name || "Message";
+      return /\(copy\)$/i.test(base) ? base : `${base} (copy)`;
+    });
   }, [selectedEvent]);
 
   const pickEvent = useCallback(
@@ -1056,25 +1070,49 @@ export function NotificationBindingWizard() {
                 ) : null}
               </div>
             ) : null}
-            <div className="flex flex-wrap gap-2">
+            <div>
+              <p className="text-sm font-medium text-zinc-900">Which message should go out?</p>
+              <p className="text-xs text-zinc-500 mt-0.5">
+                A template is the wording of the message. Saved templates can be shared by many rules.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 max-w-3xl">
               <button
                 type="button"
                 onClick={() => {
                   setServiceMode("reuse");
+                  setTemplateLocked(true);
                 }}
-                className={filterChipClass(serviceMode === "reuse")}
+                className={selectableRowClass(serviceMode === "reuse")}
               >
-                Use an existing template
+                <span className="flex items-start gap-3">
+                  <Library className="w-5 h-5 mt-0.5 shrink-0 text-zinc-500" aria-hidden />
+                  <span>
+                    <span className="block text-sm font-medium text-zinc-900">Use an existing template</span>
+                    <span className="block text-xs text-zinc-500 mt-0.5">
+                      Pick a saved message. Best when the wording already fits.
+                    </span>
+                  </span>
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setServiceMode("create");
                   resetCreateServiceForm();
+                  setTemplateLocked(false);
                 }}
-                className={filterChipClass(serviceMode === "create")}
+                className={selectableRowClass(serviceMode === "create")}
               >
-                Write a new template
+                <span className="flex items-start gap-3">
+                  <FilePlus2 className="w-5 h-5 mt-0.5 shrink-0 text-zinc-500" aria-hidden />
+                  <span>
+                    <span className="block text-sm font-medium text-zinc-900">Write a new template</span>
+                    <span className="block text-xs text-zinc-500 mt-0.5">
+                      Start fresh. Only this rule will use it.
+                    </span>
+                  </span>
+                </span>
               </button>
             </div>
 
@@ -1090,6 +1128,11 @@ export function NotificationBindingWizard() {
                     className="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
                   />
                 </div>
+                {filteredServices.length === 0 ? (
+                  <p className="text-sm text-zinc-500">
+                    No saved templates match. Try another word, or choose “Write a new template”.
+                  </p>
+                ) : null}
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto">
                   {filteredServices.map((svc) => {
                     const selected = editingServiceId === svc.notification_service_id;
@@ -1101,10 +1144,18 @@ export function NotificationBindingWizard() {
                         className={selectableRowClass(selected)}
                       >
                         <div className="flex items-start justify-between gap-2 text-left w-full">
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-sm font-medium text-zinc-900">{svc.display_name}</p>
-                            <p className="text-xs font-mono text-zinc-500 mt-0.5">{svc.service_key}</p>
-                            <p className="text-xs text-zinc-500 mt-1 capitalize">{svc.channel}</p>
+                            <p className="text-xs font-mono text-zinc-500 mt-0.5 truncate">{svc.service_key}</p>
+                            <p className="text-xs text-zinc-500 mt-1 inline-flex items-center gap-1">
+                              {svc.channel === "email" ? (
+                                <Mail className="w-3 h-3" aria-hidden />
+                              ) : (
+                                <MessageCircle className="w-3 h-3" aria-hidden />
+                              )}
+                              {svc.channel === "email" ? "Email" : "WhatsApp"}
+                              {!svc.is_active ? <span className="ml-1 text-amber-700">· paused</span> : null}
+                            </p>
                           </div>
                           {selected ? <Check className="w-4 h-4 shrink-0 text-zinc-900" /> : null}
                         </div>
@@ -1112,19 +1163,86 @@ export function NotificationBindingWizard() {
                     );
                   })}
                 </div>
-                {editingServiceId != null ? (
-                  <Callout tone="warning" title="Changes below update this template everywhere">
-                    This template may also be used by other rules and engagements. If you only want different
-                    wording here, choose “Write a new template” instead.
-                  </Callout>
-                ) : (
+                {editingServiceId == null ? (
                   <p className="text-xs text-zinc-500">Pick the template to send.</p>
+                ) : templateLocked ? null : (
+                  <Callout tone="warning" title="You are changing this template everywhere">
+                    Other rules and engagements that use it will send the new wording too. Want a change only
+                    here?{" "}
+                    <button type="button" onClick={copySelectedTemplate} className="underline font-medium">
+                      Make a copy instead
+                    </button>
+                    .
+                  </Callout>
                 )}
               </div>
             ) : null}
 
             {(serviceMode === "create" || editingServiceId != null) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-start">
+                {serviceMode === "reuse" && editingServiceId != null && templateLocked ? (
+                  <div className="space-y-4 min-w-0" data-testid="wizard-template-locked">
+                    <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3">
+                      <div className="flex items-center gap-2 text-xs text-zinc-500">
+                        <Lock className="w-3.5 h-3.5" aria-hidden /> Saved template · used as it is
+                      </div>
+                      <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm">
+                        <dt className="text-zinc-500">Name</dt>
+                        <dd className="text-zinc-900 font-medium">{displayName || "—"}</dd>
+                        <dt className="text-zinc-500">Sent by</dt>
+                        <dd className="text-zinc-900">{channel === "email" ? "Email" : "WhatsApp"}</dd>
+                        {channel === "whatsapp" ? (
+                          <>
+                            <dt className="text-zinc-500">WhatsApp template</dt>
+                            <dd className="text-zinc-900 font-mono text-xs pt-0.5">{templateName || "—"}</dd>
+                            {slotValues.length > 0 ? (
+                              <>
+                                <dt className="text-zinc-500">Fills in</dt>
+                                <dd className="text-zinc-700 text-xs space-y-0.5">
+                                  {slotValues.map((v, i) => (
+                                    <div key={i}>
+                                      <span className="text-zinc-400">{i + 1}.</span>{" "}
+                                      <span className="font-mono">{v || "—"}</span>
+                                    </div>
+                                  ))}
+                                </dd>
+                              </>
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            <dt className="text-zinc-500">Subject</dt>
+                            <dd className="text-zinc-900">{emailSubject || "—"}</dd>
+                          </>
+                        )}
+                      </dl>
+                      {templateMeta && channel === "whatsapp" ? <WhatsappTemplateMetaStatus meta={templateMeta} /> : null}
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-xs text-zinc-500">Need different wording?</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={copySelectedTemplate}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-300 text-sm hover:bg-zinc-50"
+                        >
+                          <Copy className="w-4 h-4" aria-hidden /> Make a copy to change
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTemplateLocked(false)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 text-amber-900 text-sm hover:bg-amber-50"
+                        >
+                          <Pencil className="w-4 h-4" aria-hidden /> Change it everywhere
+                        </button>
+                      </div>
+                      <p className="text-xs text-zinc-500">
+                        A copy only affects this rule. “Change it everywhere” also updates every other rule using
+                        this template.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
                 <div className="space-y-4 min-w-0">
                   <div className="flex gap-2">
                     <button
@@ -1145,6 +1263,7 @@ export function NotificationBindingWizard() {
 
                   <label className="block text-sm text-zinc-800">
                     Display name
+                    <span className="block text-xs text-zinc-500 font-normal">Only your team sees this name.</span>
                     <input
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
@@ -1301,6 +1420,7 @@ export function NotificationBindingWizard() {
                     </div>
                   )}
                 </div>
+                )}
 
                 <div className="lg:sticky lg:top-4 min-w-0">
                   {channel === "whatsapp" ? (
@@ -1383,7 +1503,11 @@ export function NotificationBindingWizard() {
                 disabled={saving}
                 className="px-4 py-2 bg-zinc-900 text-white rounded-lg text-sm disabled:opacity-50"
               >
-                {saving ? "Saving…" : "Save notification"}
+                {saving
+                  ? "Saving…"
+                  : serviceMode === "reuse" && editingServiceId != null && !templateLocked
+                    ? "Save (updates the template everywhere)"
+                    : "Save notification"}
               </button>
             </div>
           </div>

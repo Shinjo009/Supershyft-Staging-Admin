@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { EntityLink, entityPath } from "./links";
 import { Search, Loader2, Users, Download, Trash2, AlertTriangle, Bell, X, Pencil, TestTubes, Brain, Send, Clock, ChevronDown, FileX, MousePointerClick } from "lucide-react";
-import * as XLSX from "xlsx";
 import { Modal } from "./Modal";
 import { describeChunkFailures, runChunked } from "../../lib/chunkedBulk";
 import { ParticipantBloodCollectionsDrawer } from "./ParticipantBloodCollectionsDrawer";
@@ -838,12 +838,14 @@ function exportParticipantsToCsv(
   triggerBlobDownload(blob, exportFilename(filenamePrefix, "csv"));
 }
 
-function exportParticipantsToExcel(
+async function exportParticipantsToExcel(
   rows: Participant[],
   filenamePrefix: string,
   exportColumns: ExportColumn[]
 ) {
   if (rows.length === 0) return;
+  // Loaded only when someone exports, keeping the spreadsheet library out of the page load.
+  const XLSX = await import("xlsx");
 
   const { columns, matrix } = buildExportTable(rows, exportColumns);
   const sheetData = [columns, ...matrix];
@@ -863,12 +865,38 @@ const filterSelectClass =
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+/** Merge a fetched page into the list: refresh rows already shown, append the rest. */
+function mergeParticipantChunk(prev: Participant[], chunk: Participant[]): Participant[] {
+  if (prev.length === 0) return chunk;
+  // A user can be in several engagements (org / camp views), so key by enrolment when we have it.
+  const rowKey = (row: Participant) =>
+    row.engagement_participant_id != null
+      ? `ep:${row.engagement_participant_id}`
+      : `u:${row.user_id}:${row.engagement_id ?? ""}`;
+  const incoming = new Map(chunk.map((row) => [rowKey(row), row]));
+  const merged = prev.map((row) => incoming.get(rowKey(row)) ?? row);
+  const seen = new Set(prev.map(rowKey));
+  for (const row of chunk) {
+    if (!seen.has(rowKey(row))) merged.push(row);
+  }
+  return merged;
+}
+
 export function ParticipantsModal({
   open,
   onClose,
-  source,
+  source: sourceProp,
   variant = "modal",
 }: ParticipantsModalProps) {
+  // Callers often pass `source` as an inline object. Keep one stable object per distinct value so
+  // parent re-renders do not refetch the roster or wipe the table.
+  const sourceKey = JSON.stringify(sourceProp);
+  const [stableSource, setStableSource] = useState(() => ({ key: sourceKey, value: sourceProp }));
+  if (stableSource.key !== sourceKey) {
+    setStableSource({ key: sourceKey, value: sourceProp });
+  }
+  const source = stableSource.key === sourceKey ? stableSource.value : sourceProp;
+  const fetchSeqRef = useRef(0);
   const isPage = variant === "page";
   const isActive = open || isPage;
   const { canEditTask, canView } = usePermissions();
@@ -1038,6 +1066,8 @@ export function ParticipantsModal({
   );
 
   const fetchParticipants = useCallback(async () => {
+    const requestId = ++fetchSeqRef.current;
+    const isStale = () => requestId !== fetchSeqRef.current;
     const append = page > 1;
     if (append) {
       setLoadingMore(true);
@@ -1052,7 +1082,8 @@ export function ParticipantsModal({
           limit: PARTICIPANTS_PAGE_SIZE,
         });
         const chunk = res.data.data ?? [];
-        setParticipants((prev) => (append ? [...prev, ...chunk] : chunk));
+        if (isStale()) return;
+          setParticipants((prev) => (append ? mergeParticipantChunk(prev, chunk) : chunk));
         setTotal(Number(res.data.meta?.total ?? chunk.length));
       } else if (source.kind === "camp") {
         const res = await participantsApi.byCamp(source.campNo, {
@@ -1060,7 +1091,8 @@ export function ParticipantsModal({
           limit: PARTICIPANTS_PAGE_SIZE,
         });
         const chunk = res.data.data ?? [];
-        setParticipants((prev) => (append ? [...prev, ...chunk] : chunk));
+        if (isStale()) return;
+          setParticipants((prev) => (append ? mergeParticipantChunk(prev, chunk) : chunk));
         setTotal(Number(res.data.meta?.total ?? chunk.length));
       } else if (source.kind === "engagement-id") {
         const useBootstrap =
@@ -1076,6 +1108,7 @@ export function ParticipantsModal({
             includeExpertTypes: page === 1 && mayViewExperts,
           });
           const payload = res.data.data;
+          if (isStale()) return;
           if (page === 1) {
             const eng = payload.engagement as Record<string, unknown> | undefined;
             if (eng) {
@@ -1109,7 +1142,8 @@ export function ParticipantsModal({
             }
           }
           const chunk = payload.participants ?? [];
-          setParticipants((prev) => (append ? [...prev, ...chunk] : chunk));
+          if (isStale()) return;
+          setParticipants((prev) => (append ? mergeParticipantChunk(prev, chunk) : chunk));
           setTotal(Number(res.data.meta?.total ?? chunk.length));
         } else {
           const res = await participantsApi.byEngagementId(
@@ -1117,7 +1151,8 @@ export function ParticipantsModal({
             buildListParams()
           );
           const chunk = res.data.data ?? [];
-          setParticipants((prev) => (append ? [...prev, ...chunk] : chunk));
+          if (isStale()) return;
+          setParticipants((prev) => (append ? mergeParticipantChunk(prev, chunk) : chunk));
           setTotal(Number(res.data.meta?.total ?? chunk.length));
         }
       } else {
@@ -1129,10 +1164,12 @@ export function ParticipantsModal({
               })
             : await participantsApi.public({ page, limit: PARTICIPANTS_PAGE_SIZE });
         const chunk = res.data.data ?? [];
-        setParticipants((prev) => (append ? [...prev, ...chunk] : chunk));
+        if (isStale()) return;
+          setParticipants((prev) => (append ? mergeParticipantChunk(prev, chunk) : chunk));
         setTotal(Number(res.data.meta?.total ?? chunk.length));
       }
     } catch (err) {
+      if (isStale()) return;
       setBookingDatesLoading(false);
       if (!append) {
         setParticipants([]);
@@ -1142,7 +1179,7 @@ export function ParticipantsModal({
     } finally {
       if (append) {
         setLoadingMore(false);
-      } else {
+      } else if (!isStale()) {
         setLoading(false);
       }
     }
@@ -1338,7 +1375,7 @@ export function ParticipantsModal({
 
   useEffect(() => {
     setSelectedUserIds(new Set());
-  }, [search, columnFilters, page]);
+  }, [debouncedSearch, columnFilters]);
 
   const hasEngagementFields = useMemo(
     () =>
@@ -2093,7 +2130,7 @@ export function ParticipantsModal({
         },
         download: () => {
           if (exportFormat === "excel") {
-            exportParticipantsToExcel(rows, filenamePrefix, exportColumns);
+            void exportParticipantsToExcel(rows, filenamePrefix, exportColumns);
           } else {
             exportParticipantsToCsv(rows, filenamePrefix, exportColumns);
           }
@@ -3238,7 +3275,9 @@ export function ParticipantsModal({
                           }`}
                         >
                           <div className="font-medium leading-tight whitespace-nowrap inline-flex items-center flex-wrap gap-1">
-                            {fullName(p)}
+                            <EntityLink to={entityPath.user(p.user_id)} title="Open this person's journey">
+                              {fullName(p)}
+                            </EntityLink>
                             {showPaidColumn && rowUnpaid && <ParticipantUnpaidBadge />}
                           </div>
                           {compactRoster && (

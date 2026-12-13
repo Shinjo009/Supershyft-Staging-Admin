@@ -1,3 +1,4 @@
+import { EntityLink, entityPath } from "./links";
 import { useState, useEffect, useCallback } from "react";
 import { Search, Loader2, CalendarDays } from "lucide-react";
 import { Modal } from "./Modal";
@@ -165,7 +166,11 @@ export function OrganizationEngagementsModal({
                 {filtered.map((e) => (
                   <tr key={e.engagement_id} className="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
                     <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-800">
-                      <div className="font-medium leading-tight">{e.engagement_name || "—"}</div>
+                      <div className="font-medium leading-tight">
+                        <EntityLink to={e.engagement_code ? entityPath.engagement(e.engagement_code) : null}>
+                          {e.engagement_name || e.engagement_code || "—"}
+                        </EntityLink>
+                      </div>
                       {e.engagement_code && (
                         <div className="text-xs text-zinc-400 mt-0.5 sm:hidden">{e.engagement_code}</div>
                       )}

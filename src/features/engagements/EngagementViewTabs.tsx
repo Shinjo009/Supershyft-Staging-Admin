@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePermissions } from "../../contexts/PermissionContext";
+import { EntityLink, entityPath } from "../../shared/ui/links";
 import { getTypeConfig } from "./engagementTypeConfig";
 import { diagnosticProviderDisplayName, providerFromPackageId } from "./engagementProviderRules";
 import {
@@ -115,7 +116,11 @@ export function EngagementOverviewTab({
           </Field>
           <Field label="Participants">{engagement.participant_count ?? 0}</Field>
           {b2b && engagement.camp_no != null ? (
-            <Field label="Camp no">{String(engagement.camp_no)}</Field>
+            <Field label="Camp no">
+              <EntityLink to={entityPath.camp(engagement.camp_no)} title="Open the camp (all its engagements and reports)">
+                {String(engagement.camp_no)}
+              </EntityLink>
+            </Field>
           ) : null}
           <Field label="Blood collection">{formatBloodCollectionLabel(engagement.blood_collection_type)}</Field>
           <Field label="Consultation mode">{formatConsultationModeLabel(engagement.consultation_mode)}</Field>
@@ -393,14 +398,28 @@ export function EngagementDetailsTab({
           {splitPackages ? (
             <>
               <Field label="Male diagnostic package">
-                {packageName(engagement.diagnostic_package_id_male)}
+                <EntityLink to={entityPath.diagnosticPackage(engagement.diagnostic_package_id_male ?? "")}>
+                  {packageName(engagement.diagnostic_package_id_male)}
+                </EntityLink>
               </Field>
               <Field label="Female diagnostic package">
-                {packageName(engagement.diagnostic_package_id_female)}
+                <EntityLink to={entityPath.diagnosticPackage(engagement.diagnostic_package_id_female ?? "")}>
+                  {packageName(engagement.diagnostic_package_id_female)}
+                </EntityLink>
               </Field>
             </>
           ) : (
-            <Field label="Diagnostic package">{diagnosticName}</Field>
+            <Field label="Diagnostic package">
+              <EntityLink
+                to={
+                  engagement.diagnostic_package_id != null
+                    ? entityPath.diagnosticPackage(engagement.diagnostic_package_id)
+                    : null
+                }
+              >
+                {diagnosticName}
+              </EntityLink>
+            </Field>
           )}
           <Field label="Create profile on Metsights">
             {engagement.create_profile_on_metsights ? "Yes" : "No"}

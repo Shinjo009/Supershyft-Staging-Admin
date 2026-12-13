@@ -34,6 +34,7 @@ import {
   cabinKeyFromName,
   createEmptyCabin,
   getCabinsForDate,
+  copyCabinsToDates,
   isSectionDateEnabled,
   isSectionEnabled,
   normalizeDateEntry,
@@ -511,10 +512,18 @@ export function EngagementScheduleStep({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
-          <p className="text-sm text-zinc-500 mt-1">
-            Set up dates and cabins now, copy from a past engagement, or skip for now and add them
-            later.
-          </p>
+          <ol className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600" aria-label="How to set up camp days">
+            <li>
+              <span className="font-semibold text-zinc-900">1.</span> Add the camp days
+            </li>
+            <li>
+              <span className="font-semibold text-zinc-900">2.</span> Add a cabin to one day{" "}
+              <span className="text-zinc-400">(a cabin = one station with its own time slots)</span>
+            </li>
+            <li>
+              <span className="font-semibold text-zinc-900">3.</span> Copy it to the other days
+            </li>
+          </ol>
         </div>
         <button
           type="button"
@@ -558,8 +567,8 @@ export function EngagementScheduleStep({
       )}
 
       <p className="text-xs text-zinc-500">
-        Skipping saves the engagement without on-site slots. Participants may not be able to book
-        camp or consultation slots until you edit and add them.
+        Not sure yet? You can skip this step. People can only book camp slots once days and cabins are
+        added.
       </p>
 
       {showTabs && (
@@ -577,6 +586,11 @@ export function EngagementScheduleStep({
                 }`}
               >
                 {sectionTitle(section)}
+                <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                  {section === "blood_collection"
+                    ? `${summary.bloodDates}d · ${summary.bloodCabins}c`
+                    : `${summary.consultDates}d · ${summary.consultCabins}c`}
+                </span>
               </button>
             ))}
           </div>
@@ -584,13 +598,14 @@ export function EngagementScheduleStep({
             <button
               type="button"
               onClick={() => handleToggleSectionEnabled(currentSection)}
+              title="Paused: days and cabins are kept, but nobody can book them"
               className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${
                 isSectionEnabled(slotDetail, currentSection)
                   ? "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
                   : "border-emerald-200 text-emerald-800 bg-emerald-50 hover:bg-emerald-100"
               }`}
             >
-              {isSectionEnabled(slotDetail, currentSection) ? "Disable section" : "Enable section"}
+              {isSectionEnabled(slotDetail, currentSection) ? "Pause booking" : "Allow booking"}
             </button>
           </div>
         </div>
@@ -601,13 +616,14 @@ export function EngagementScheduleStep({
           <button
             type="button"
             onClick={() => handleToggleSectionEnabled(currentSection)}
+            title="Paused: days and cabins are kept, but nobody can book them"
             className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${
               isSectionEnabled(slotDetail, currentSection)
                 ? "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
                 : "border-emerald-200 text-emerald-800 bg-emerald-50 hover:bg-emerald-100"
             }`}
           >
-            {isSectionEnabled(slotDetail, currentSection) ? "Disable section" : "Enable section"}
+            {isSectionEnabled(slotDetail, currentSection) ? "Pause booking" : "Allow booking"}
           </button>
         </div>
       )}
@@ -635,6 +651,15 @@ export function EngagementScheduleStep({
         onViewCabin={startViewCabin}
         onDeleteCabin={deleteCabin}
         onToggleDateEnabled={(date) => handleToggleDateEnabled(currentSection, date)}
+        onCopyToOtherDays={(fromDate) => {
+          const { next, copiedDays } = copyCabinsToDates(slotDetail, currentSection, fromDate, currentDates);
+          if (copiedDays > 0) {
+            onSlotDetailChange(next);
+            setImportBanner(
+              `Copied ${formatDateLabel(fromDate)}'s cabins to ${copiedDays} other day${copiedDays === 1 ? "" : "s"}.`
+            );
+          }
+        }}
         selectedDateHasNoCabins={selectedDateHasNoCabins}
         expertTypes={expertTypes}
       />
@@ -755,6 +780,7 @@ function SectionSchedulePanel({
   onViewCabin,
   onDeleteCabin,
   onToggleDateEnabled,
+  onCopyToOtherDays,
   selectedDateHasNoCabins,
   expertTypes = [],
 }: {
@@ -780,6 +806,7 @@ function SectionSchedulePanel({
   onViewCabin: (section: CabinSectionKey, date: string, cabin: CabinSlotConfig) => void;
   onDeleteCabin: (section: CabinSectionKey, date: string, cabinKey: string) => void;
   onToggleDateEnabled: (date: string) => void;
+  onCopyToOtherDays: (fromDate: string) => void;
   selectedDateHasNoCabins: boolean;
   expertTypes?: ExpertTypeItem[];
 }) {
@@ -788,13 +815,24 @@ function SectionSchedulePanel({
   const selectedDateEnabled =
     selectedDate != null ? isSectionDateEnabled(slotDetail, section, selectedDate) : true;
   const canEditSchedule = sectionEnabled && selectedDateEnabled;
+  const emptyOtherDays =
+    selectedDate != null
+      ? sortedDates.filter(
+          (d) =>
+            d !== selectedDate &&
+            isSectionDateEnabled(slotDetail, section, d) &&
+            getCabinsForDate(slotDetail, section, d).length === 0
+        ).length
+      : 0;
+  const selectedCabinCount =
+    selectedDate != null ? getCabinsForDate(slotDetail, section, selectedDate).length : 0;
 
   return (
     <div className={`space-y-3 min-w-0 ${!sectionEnabled ? "opacity-60" : ""}`}>
       {!sectionEnabled && (
         <p className="text-sm text-zinc-600 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-          This section is disabled. Dates and cabins are kept but participants cannot book until you
-          enable the section.
+          Booking is paused. Days and cabins are kept, but participants cannot book until you allow
+          booking again.
         </p>
       )}
       {sortedDates.length === 0 ? (
@@ -859,7 +897,7 @@ function SectionSchedulePanel({
                         }`}
                       >
                         {!dateEnabled
-                          ? "Disabled"
+                          ? "Closed"
                           : cabinCount === 0
                             ? "No cabins"
                             : `${cabinCount} cabin${cabinCount === 1 ? "" : "s"}`}
@@ -908,8 +946,7 @@ function SectionSchedulePanel({
               )}
               {!selectedDateEnabled && (
                 <p className="text-xs text-zinc-500 mt-1">
-                  Date disabled — cabin details are hidden and will not appear in the public
-                  schedule.
+                  This day is closed. Its cabins are kept but hidden, so nobody can book it.
                 </p>
               )}
             </div>
@@ -923,19 +960,32 @@ function SectionSchedulePanel({
                   : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
               }`}
             >
-              {selectedDateEnabled ? "Disable" : "Enable"}
+              {selectedDateEnabled ? "Close this day" : "Reopen this day"}
             </button>
           </div>
 
           {canEditSchedule && (
             <>
-              <button
-                type="button"
-                onClick={() => onStartNewCabin(section, selectedDate)}
-                className="px-3 py-1.5 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-              >
-                {addCabinLabel}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => onStartNewCabin(section, selectedDate)}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                >
+                  {addCabinLabel}
+                </button>
+                {selectedCabinCount > 0 && emptyOtherDays > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => onCopyToOtherDays(selectedDate)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+                    data-testid="copy-cabins-to-other-days"
+                  >
+                    <Copy className="w-4 h-4" />
+                    Copy to {emptyOtherDays} other day{emptyOtherDays === 1 ? "" : "s"}
+                  </button>
+                ) : null}
+              </div>
 
               <CabinList
                 title={`${sectionTitle(section)} Cabins`}

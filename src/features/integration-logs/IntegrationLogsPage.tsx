@@ -225,7 +225,8 @@ export function IntegrationLogsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await integrationSyncLogsApi.list(listParams);
+      // Recompute "last N hours" at fetch time so Refresh shows entries created since the filter was set.
+      const res = await integrationSyncLogsApi.list({ ...listParams, ...getTimeRange(timePreset) });
       if (seq !== fetchSeqRef.current) return;
       setLogs(res.data.data ?? []);
       setTotal(res.data.meta?.total ?? 0);
@@ -237,7 +238,7 @@ export function IntegrationLogsPage() {
     } finally {
       if (seq === fetchSeqRef.current) setLoading(false);
     }
-  }, [listParams]);
+  }, [listParams, timePreset]);
 
   useEffect(() => {
     void fetchLogs();

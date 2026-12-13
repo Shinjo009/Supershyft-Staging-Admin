@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Plus, ScrollText, X } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
-import { usePermissions } from "../../contexts/PermissionContext";
+import { PermissionGate, usePermissions } from "../../contexts/PermissionContext";
 import { buildIntegrationLogsPath } from "../integration-logs/integrationSyncLogsUtils";
 import { NotificationLogsTab } from "./NotificationLogsTab";
 import { NotificationServicesTab } from "./NotificationServicesTab";
@@ -131,13 +131,13 @@ export function Notifications() {
             onClick={() => navigate(buildIntegrationLogsPath({ provider: "whatapi" }))}
           />
         )}
-        {mayViewBindings ? (
+        <PermissionGate category="notifications" taskKey="defaults" action="edit">
           <HeaderActionButton
             label="Set up automatic message"
             icon={Plus}
             onClick={() => navigate("/notifications/notifications/new")}
           />
-        ) : null}
+        </PermissionGate>
       </PageHeaderActions>
 
       {showIntro ? (

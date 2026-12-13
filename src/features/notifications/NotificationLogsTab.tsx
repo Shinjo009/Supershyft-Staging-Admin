@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { EntityLink, entityPath } from "../../shared/ui/links";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { confirmDialog } from "../../shared/ui/feedback";
 import { useLocation } from "react-router-dom";
 import { Calendar, Columns3, Loader2, Trash2, X } from "lucide-react";
@@ -129,19 +130,27 @@ export function NotificationLogsTab() {
     debouncedCustomTo,
   ]);
 
+  const fetchSeqRef = useRef(0);
   const fetchList = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setError(null);
     try {
-      const res = await notificationsApi.list(listQueryParams);
+      // Recompute the time window now, so Refresh includes messages sent since the filter was set.
+      const res = await notificationsApi.list({
+        ...listQueryParams,
+        ...getDispatchedRange(debouncedTimePreset, debouncedCustomFrom, debouncedCustomTo),
+      });
+      if (seq !== fetchSeqRef.current) return;
       setData(res.data.data);
       setTotal(res.data.meta.total);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       setError(getApiError(err));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
-  }, [listQueryParams]);
+  }, [listQueryParams, debouncedTimePreset, debouncedCustomFrom, debouncedCustomTo]);
 
   useEffect(() => {
     fetchList();
@@ -352,9 +361,11 @@ export function NotificationLogsTab() {
         sortable: false,
         render: (r) => {
           const { text, title } = formatRecipientsCell(r);
+          const ids = r.user?.user_ids ?? [];
+          const singleUserId = ids.length === 1 ? ids[0] : null;
           return (
             <span className="block max-w-[10rem] truncate" title={title || undefined}>
-              {text}
+              <EntityLink to={singleUserId != null ? entityPath.user(singleUserId) : null}>{text}</EntityLink>
             </span>
           );
         },
@@ -371,7 +382,7 @@ export function NotificationLogsTab() {
               : undefined;
           return (
             <span className="block max-w-[12rem] truncate" title={title}>
-              {label}
+              <EntityLink to={r.engagement_code ? entityPath.engagement(r.engagement_code) : null}>{label}</EntityLink>
             </span>
           );
         },

@@ -1,3 +1,4 @@
+import { todayISO } from "../dashboard/operations/operationsDateUtils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "../../shared/ui/feedback";
 import { Loader2 } from "lucide-react";
@@ -93,7 +94,7 @@ function sessionDetailsFromParticipantConsultations(
 ): SessionDetailsPayload | null {
   if (!consultations || typeof consultations === "boolean") return null;
 
-  const today = referenceDate ?? new Date().toISOString().slice(0, 10);
+  const today = referenceDate ?? todayISO();
   let best: SessionDetailsPayload | null = null;
   let bestDate = "";
 

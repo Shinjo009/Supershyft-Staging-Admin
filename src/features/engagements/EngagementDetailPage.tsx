@@ -162,28 +162,37 @@ export function EngagementDetailPage() {
     if (!code) return;
     setLoading(true);
     setError(null);
+    // Reference lists (org names, packages, message templates) are not needed to show the page:
+    // load them alongside, from a short cache, and let them fill in.
+    void engagementsApi
+      .formBootstrapCached()
+      .then((bootstrapRes) => {
+        const bootstrap = bootstrapRes.data.data;
+        setAssessmentPackages(bootstrap.assessment_packages ?? []);
+        setDiagnosticPackages(bootstrap.diagnostic_packages ?? []);
+        setNotificationServices(bootstrap.notification_services ?? []);
+        setOrganizations(bootstrap.organizations ?? []);
+      })
+      .catch(() => undefined);
+    void engagementTypesApi
+      .list()
+      .then((typesRes) => setEngagementTypes(typesRes.data.data ?? []))
+      .catch(() => undefined);
     try {
-      const [engRes, bootstrapRes, typesRes] = await Promise.all([
-        engagementsApi.getByCode(code),
-        engagementsApi.formBootstrap(),
-        engagementTypesApi.list(),
-      ]);
+      const engRes = await engagementsApi.getByCode(code);
       const detail = engRes.data.data;
-      let readiness: ChecklistReadiness | null = null;
-      try {
-        const clRes = await engagementChecklistsApi.list(detail.engagement_id);
-        readiness = readinessFromChecklists(clRes.data.data);
-      } catch {
-        readiness = null;
-      }
-      setEngagement({ ...detail, readiness } as Engagement & { readiness?: ChecklistReadiness | null });
-      const bootstrap = bootstrapRes.data.data;
-      setAssessmentPackages(bootstrap.assessment_packages ?? []);
-      setDiagnosticPackages(bootstrap.diagnostic_packages ?? []);
-      setNotificationServices(bootstrap.notification_services ?? []);
-      setOrganizations(bootstrap.organizations ?? []);
-      const types = typesRes.data.data ?? [];
-      setEngagementTypes(types);
+      setEngagement({ ...detail, readiness: null } as Engagement & { readiness?: ChecklistReadiness | null });
+      void engagementChecklistsApi
+        .list(detail.engagement_id)
+        .then((clRes) => {
+          const readiness = readinessFromChecklists(clRes.data.data);
+          setEngagement((prev) =>
+            prev && prev.engagement_id === detail.engagement_id
+              ? ({ ...prev, readiness } as Engagement & { readiness?: ChecklistReadiness | null })
+              : prev,
+          );
+        })
+        .catch(() => undefined);
     } catch (err) {
       setError(getApiError(err));
       setEngagement(null);
@@ -269,7 +278,7 @@ export function EngagementDetailPage() {
             icon={Monitor}
             onClick={() =>
               window.open(
-                `/engagements/console?engagement=${engagement.engagement_id}`,
+                `/engagements/${engagement.engagement_id}/console`,
                 "_blank",
                 "noopener,noreferrer",
               )
@@ -334,6 +343,7 @@ export function EngagementDetailPage() {
                   diagnosticPackages={diagnosticPackages}
                   onOpenTab={setTab}
                   onManageChecklists={mayEditChecklists ? () => setChecklistOpen(true) : undefined}
+                  onEngagementChanged={() => void loadEngagement()}
                 />
                 <EngagementOverviewTab
                   engagement={engagement}

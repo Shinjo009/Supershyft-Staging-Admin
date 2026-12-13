@@ -523,7 +523,6 @@ export function Users() {
       }
       setModalOpen(false);
       fetchList();
-      fetchList();
     } catch (err) {
       setError(getApiError(err));
     } finally {

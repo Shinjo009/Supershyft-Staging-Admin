@@ -1,3 +1,4 @@
+import { EntityLink, entityPath } from "../../shared/ui/links";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Loader2, Plus, Search } from "lucide-react";
@@ -116,7 +117,14 @@ export function SupportTickets() {
       render: (row) => (
         <div className="flex flex-col">
           <span className="font-medium text-zinc-900">#{row.ticket_id}</span>
-          <span className="text-xs text-zinc-500 truncate max-w-[240px]">{row.contact_input}</span>
+          <span className="text-xs text-zinc-500 truncate max-w-[240px]">
+            <EntityLink
+              to={row.user_id ? entityPath.user(row.user_id) : null}
+              title="Open this person's journey"
+            >
+              {row.contact_input}
+            </EntityLink>
+          </span>
         </div>
       ),
     },

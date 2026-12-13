@@ -106,9 +106,6 @@ export function ExpertRequestsPage() {
               onPrimaryAction={(item) => void handleAccept(item)}
               primaryActionDisabled={(item) => !canAccept(item)}
               primaryActionLoading={(item) => acceptingKey === consultationRowKey(item)}
-              onRowClick={(item) => {
-                if (canAccept(item)) void handleAccept(item);
-              }}
               renderStatus={(item) =>
                 item.date && item.slot ? (
                   <span className="inline-flex text-[11px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">

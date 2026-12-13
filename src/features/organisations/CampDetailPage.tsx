@@ -5,6 +5,7 @@ import { usePageHeader } from "../../layouts/PageHeaderActions";
 import { PermissionGate } from "../../contexts/PermissionContext";
 import { Modal } from "../../shared/ui/Modal";
 import { CampReportInitMenu } from "../../shared/ui/CampReportInitMenu";
+import { CampEngagementsModal } from "../../shared/ui/CampEngagementsModal";
 import {
   expertTypesApi,
   getApiError,
@@ -96,6 +97,7 @@ export function CampDetailPage() {
   const [initBusy, setInitBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [engagementsOpen, setEngagementsOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [campCode, setCampCode] = useState<string | null>(null);
   const [campCodeCopied, setCampCodeCopied] = useState(false);
@@ -300,7 +302,15 @@ export function CampDetailPage() {
             <span className="text-zinc-500">Year:</span> {camp.year}
           </div>
           <div>
-            <span className="text-zinc-500">Engagements:</span> {camp.engagement_ids.length}
+            <span className="text-zinc-500">Engagements:</span>{" "}
+            <button
+              type="button"
+              onClick={() => setEngagementsOpen(true)}
+              className="underline decoration-zinc-300 underline-offset-2 hover:decoration-zinc-900"
+              title="See the engagements in this camp"
+            >
+              {camp.engagement_ids.length}
+            </button>
           </div>
           <div>
             <span className="text-zinc-500">Departments:</span> {camp.departments.count}
@@ -541,6 +551,13 @@ export function CampDetailPage() {
           </div>
         )}
       </Modal>
+      <CampEngagementsModal
+        open={engagementsOpen}
+        onClose={() => setEngagementsOpen(false)}
+        campNo={camp.camp_no}
+        campName={camp.camp_name}
+        orgName={camp.organization_name}
+      />
     </div>
   );
 }

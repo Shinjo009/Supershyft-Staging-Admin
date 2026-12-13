@@ -3060,6 +3060,11 @@ export const redcliffePublicApi = {
 };
 
 
+let formBootstrapCache: {
+  at: number;
+  promise: ReturnType<(typeof engagementsApi)["formBootstrap"]>;
+} | null = null;
+
 export const engagementsApi = {
   list: (params?: {
     page?: number;
@@ -3097,6 +3102,21 @@ export const engagementsApi = {
         expert_types: ExpertTypeItem[];
       };
     }>("/engagements/form-bootstrap"),
+  /**
+   * Same as formBootstrap, but shares one request for a short time. Use it on read-only screens
+   * (engagement detail) where reference lists a minute old are fine; the edit form stays fresh.
+   */
+  formBootstrapCached: (maxAgeMs = 60_000) => {
+    const now = Date.now();
+    if (!formBootstrapCache || now - formBootstrapCache.at > maxAgeMs) {
+      const promise = engagementsApi.formBootstrap();
+      formBootstrapCache = { at: now, promise };
+      promise.catch(() => {
+        if (formBootstrapCache?.promise === promise) formBootstrapCache = null;
+      });
+    }
+    return formBootstrapCache.promise;
+  },
   resolveHealthiansZone: (payload: {
     diagnostic_package_id: number;
     latitude: number;

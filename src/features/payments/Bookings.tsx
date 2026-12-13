@@ -1,3 +1,4 @@
+import { EntityLink, entityPath } from "../../shared/ui/links";
 import { useState, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Search, Loader2 } from "lucide-react";
@@ -109,7 +110,9 @@ function bookedByCell(row: BookingListItem) {
   const selfPay = row.payer_user_id != null && row.payer_user_id === row.user_id;
   return (
     <div className="flex flex-col gap-0.5 max-w-[200px]">
-      <span className="font-medium text-zinc-900 leading-tight">{name}</span>
+      <span className="font-medium text-zinc-900 leading-tight">
+        <EntityLink to={row.payer_user_id != null ? entityPath.user(row.payer_user_id) : null}>{name}</EntityLink>
+      </span>
       <span className="text-xs text-zinc-600 leading-snug">
         Paying for{" "}
         <span className="font-semibold text-zinc-800 tabular-nums">{n}</span>{" "}
@@ -186,6 +189,7 @@ export function Bookings() {
   const handleSort = (key: string) => {
     setSortDir((d) => (sortKey === key ? (d === "asc" ? "desc" : "asc") : "desc"));
     setSortKey(key);
+    setPage(1);
   };
 
   const columns: Column<BookingListItem>[] = [
@@ -205,7 +209,9 @@ export function Bookings() {
           <span className="text-[10px] uppercase tracking-wide text-zinc-500 font-semibold">
             Package for
           </span>
-          <span className="text-zinc-900 font-medium leading-tight">{row.user_name}</span>
+          <span className="text-zinc-900 font-medium leading-tight">
+            <EntityLink to={row.user_id != null ? entityPath.user(row.user_id) : null}>{row.user_name}</EntityLink>
+          </span>
         </div>
       ),
     },

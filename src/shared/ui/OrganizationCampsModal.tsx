@@ -1,3 +1,4 @@
+import { EntityLink, entityPath } from "./links";
 import { useState, useEffect, useCallback } from "react";
 import { Search, Loader2, FileBarChart } from "lucide-react";
 import { Modal } from "./Modal";
@@ -151,8 +152,12 @@ export function OrganizationCampsModal({
               <tbody>
                 {filtered.map((c) => (
                   <tr key={c.camp_no} className="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
-                    <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap">{c.camp_no}</td>
-                    <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-800 font-medium">{c.camp_name || "—"}</td>
+                    <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap">
+                      <EntityLink to={entityPath.camp(c.camp_no)}>{c.camp_no}</EntityLink>
+                    </td>
+                    <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-800 font-medium">
+                      <EntityLink to={entityPath.camp(c.camp_no)}>{c.camp_name || "—"}</EntityLink>
+                    </td>
                     <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap">{c.year}</td>
                     <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap">{formatDate(c.start_date)}</td>
                     <td className="px-3 sm:px-4 py-2.5 sm:py-3 text-zinc-600 whitespace-nowrap">{c.engagement_ids.length}</td>

@@ -672,3 +672,28 @@ export function isDateWithinRange(date: string, startDate: string, endDate: stri
   if (!start || !end) return true;
   return d >= start && d <= end;
 }
+
+/**
+ * Copy one day's cabins to other days that have none yet (days that already have cabins are left
+ * alone). Each copy gets its own unique cabin key.
+ */
+export function copyCabinsToDates(
+  slotDetail: SlotDetail,
+  section: CabinSectionKey,
+  fromDate: string,
+  toDates: string[]
+): { next: SlotDetail; copiedDays: number } {
+  const source = getCabinsForDate(slotDetail, section, fromDate);
+  if (source.length === 0) return { next: slotDetail, copiedDays: 0 };
+  let next = slotDetail;
+  let copiedDays = 0;
+  for (const date of toDates) {
+    if (date === fromDate) continue;
+    if (getCabinsForDate(next, section, date).length > 0) continue;
+    for (const cabin of source) {
+      next = upsertCabin(next, section, date, cloneCabinForImport(cabin, next, section));
+    }
+    copiedDays += 1;
+  }
+  return { next, copiedDays };
+}

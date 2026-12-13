@@ -426,7 +426,7 @@ export function ParticipantClinicalDrawer({
 
         <div className="border-t border-zinc-200 px-4 py-3">
           <Link
-            to={`/users/${participant.user_id}/participant-journey`}
+            to={`/users/${participant.user_id}/journey`}
             className="text-sm font-medium text-sky-700 hover:underline"
             onClick={onClose}
           >

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bell, CalendarDays, ClipboardCheck, FlaskConical, MapPin, UserPlus, Users, Hash } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, FileText, FlaskConical, MapPin, Users, Hash } from "lucide-react";
 import {
   engagementNotificationsApi,
   onboardingAssistantsApi,
+  organizationsApi,
   type DiagnosticPackageBootstrapOption,
   type Engagement,
   type EngagementTypeItem,
@@ -10,14 +11,17 @@ import {
 import { NextSteps, type NextStep } from "../../shared/ui/feedback";
 import { getTypeConfig, summarizeSlotDetail } from "./engagementTypeConfig";
 import { diagnosticProviderDisplayName, resolveDiagnosticProviders } from "./engagementProviderRules";
+import { CampReportLinkModal } from "./CampReportLinkModal";
 
 type Props = {
   engagement: Engagement & { readiness?: { done: number; total: number } | null };
   engagementTypes: EngagementTypeItem[];
   diagnosticPackages: DiagnosticPackageBootstrapOption[];
   /** Opens a tab on this page. */
-  onOpenTab: (tab: "participants" | "notifications" | "operations" | "assistants") => void;
+  onOpenTab: (tab: "notifications" | "assistants") => void;
   onManageChecklists?: () => void;
+  /** Reload the engagement after something here changed it (e.g. joined another camp). */
+  onEngagementChanged?: () => void;
 };
 
 /**
@@ -30,11 +34,28 @@ export function EngagementSetupChecklist({
   diagnosticPackages,
   onOpenTab,
   onManageChecklists,
+  onEngagementChanged,
 }: Props) {
   const [crewCount, setCrewCount] = useState<number | null>(null);
   const [messages, setMessages] = useState<{ on: number; total: number } | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [campReportReady, setCampReportReady] = useState<boolean | null>(null);
+  const [campReportOpen, setCampReportOpen] = useState(false);
+  const [campReportCheck, setCampReportCheck] = useState(0);
   const id = engagement.engagement_id;
+  const campNo = engagement.organization_id ? (engagement.camp_no ?? null) : null;
+
+  useEffect(() => {
+    if (campNo == null) return;
+    let cancelled = false;
+    organizationsApi
+      .getCamp(campNo)
+      .then((r) => !cancelled && setCampReportReady(Boolean(r.data.data.report_initialized)))
+      .catch(() => !cancelled && setCampReportReady(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [campNo, campReportCheck]);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,6 +164,17 @@ export function EngagementSetupChecklist({
       icon: Users,
       done: (crewCount ?? 0) > 0,
     });
+    if (campNo != null && campReportReady != null) {
+      out.push({
+        label: "Set up the camp report",
+        description: campReportReady
+          ? "Camp report is set up."
+          : "Join an existing camp of this organisation, or start a new report.",
+        onClick: () => setCampReportOpen(true),
+        icon: FileText,
+        done: campReportReady,
+      });
+    }
     if (messages) {
       out.push({
         label: "Turn on automatic messages",
@@ -155,16 +187,6 @@ export function EngagementSetupChecklist({
         done: messages.on > 0,
       });
     }
-    out.push({
-      label: "Add participants",
-      description:
-        (engagement.participant_count ?? 0) > 0
-          ? `${engagement.participant_count} added`
-          : "Upload a CSV of employees from the Data & reports tab.",
-      onClick: () => onOpenTab((engagement.participant_count ?? 0) > 0 ? "participants" : "operations"),
-      icon: UserPlus,
-      done: (engagement.participant_count ?? 0) > 0,
-    });
     if (onManageChecklists) {
       out.push({
         label: "Apply a team checklist",
@@ -177,19 +199,41 @@ export function EngagementSetupChecklist({
       });
     }
     return out;
-  }, [engagement, engagementTypes, diagnosticPackages, crewCount, messages, onOpenTab, onManageChecklists]);
+  }, [
+    engagement,
+    engagementTypes,
+    diagnosticPackages,
+    crewCount,
+    messages,
+    onOpenTab,
+    onManageChecklists,
+    campNo,
+    campReportReady,
+  ]);
 
   const status = String(engagement.status ?? "").toLowerCase();
   if (status === "completed" || status === "cancelled" || hidden) return null;
   if (steps.every((s) => s.done)) return null;
 
   return (
-    <NextSteps
-      title="Get this engagement ready"
-      steps={steps}
-      showProgress
-      onDismiss={() => setHidden(true)}
-      className="mb-4"
-    />
+    <>
+      <NextSteps
+        title="Get this engagement ready"
+        steps={steps}
+        showProgress
+        onDismiss={() => setHidden(true)}
+        className="mb-4"
+      />
+      <CampReportLinkModal
+        open={campReportOpen}
+        onClose={() => setCampReportOpen(false)}
+        engagement={engagement}
+        ownReportReady={Boolean(campReportReady)}
+        onChanged={() => {
+          setCampReportCheck((n) => n + 1);
+          onEngagementChanged?.();
+        }}
+      />
+    </>
   );
 }

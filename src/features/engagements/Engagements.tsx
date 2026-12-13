@@ -45,7 +45,7 @@ import {
   getApiError,
   getApiErrorDetails,
 } from "../../lib/api";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 const STATUS_OPTIONS = ["draft", "scheduled", "running", "completed", "cancelled"] as const;
 
@@ -942,7 +942,26 @@ export function Engagements({
   const [orgViewData, setOrgViewData] = useState<Organization | null>(null);
   const [sortKey, setSortKey] = useState<string>("engagement_id");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [listTab, setListTab] = useState<"organizations" | "users">("organizations");
+  // B2B / B2C tab lives in the URL (?audience=b2c) so links and refresh keep it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const listTab: "organizations" | "users" = searchParams.get("audience") === "b2c" ? "users" : "organizations";
+  const setListTab = useCallback(
+    (tab: "organizations" | "users") => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (tab === "users") next.set("audience", "b2c");
+          else next.delete("audience");
+          return next;
+        },
+        { replace: false },
+      );
+    },
+    [setSearchParams],
+  );
+  // Debounced copy of the search box, so we do not query on every keystroke.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const listRequestRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -1047,21 +1066,29 @@ export function Engagements({
     }
   }, []);
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
   const fetchList = useCallback(async () => {
+    const requestId = ++listRequestRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await engagementsApi.list({
         page,
         limit,
-        status: statusFilters.length ? statusFilters.join(",") : undefined,
-        search: search.trim() || undefined,
+        // A search looks across every status; the status filter applies when browsing.
+        status: debouncedSearch ? undefined : statusFilters.length ? statusFilters.join(",") : undefined,
+        search: debouncedSearch || undefined,
         engagement_type: typeFilter || undefined,
         city: cityFilter || undefined,
         audience: listTab === "organizations" ? "b2b" : "b2c",
         sort_by: sortKey,
         sort_dir: sortDir,
       });
+      if (requestId !== listRequestRef.current) return; // a newer request superseded this one
       setData(res.data.data);
       setTotal(res.data.meta.total);
       const filterOptions = res.data.meta.filter_options as
@@ -1071,11 +1098,11 @@ export function Engagements({
         setCityOptions(filterOptions.cities);
       }
     } catch (err) {
-      setError(getApiError(err));
+      if (requestId === listRequestRef.current) setError(getApiError(err));
     } finally {
-      setLoading(false);
+      if (requestId === listRequestRef.current) setLoading(false);
     }
-  }, [page, limit, statusFilters, search, typeFilter, cityFilter, sortKey, sortDir, listTab]);
+  }, [page, limit, statusFilters, debouncedSearch, typeFilter, cityFilter, sortKey, sortDir, listTab]);
 
   useEffect(() => {
     if (!statusFilterOpen) return;
@@ -1094,7 +1121,7 @@ export function Engagements({
 
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilters, typeFilter, cityFilter, listTab]);
+  }, [debouncedSearch, statusFilters, typeFilter, cityFilter, listTab]);
 
   const openView = (row: EngagementListItem) => {
     const code = (row.engagement_code ?? "").trim();
@@ -1105,7 +1132,7 @@ export function Engagements({
     void engagementsApi.get(row.engagement_id).then((res) => {
       const resolved = (res.data.data.engagement_code ?? "").trim();
       if (resolved) navigate(`/engagements/${encodeURIComponent(resolved)}`);
-    });
+    }).catch((err) => setError(getApiError(err)));
   };
 
   const navigateToAssistantsTab = useCallback(
@@ -1129,7 +1156,9 @@ export function Engagements({
 
   useEffect(() => {
     if (!pendingEngagementPreset) return;
+    // replace: going Back from the form must not land on a list entry that re-opens the form.
     navigate("/engagements/new", {
+      replace: true,
       state: {
         createPreset: {
           organization_id: pendingEngagementPreset.organization_id,
@@ -1147,10 +1176,13 @@ export function Engagements({
       navigate(`/engagements/${encodeURIComponent(code)}/edit`);
       return;
     }
-    void engagementsApi.get(row.engagement_id).then((res) => {
-      const resolved = (res.data.data.engagement_code ?? "").trim();
-      if (resolved) navigate(`/engagements/${encodeURIComponent(resolved)}/edit`);
-    });
+    void engagementsApi
+      .get(row.engagement_id)
+      .then((res) => {
+        const resolved = (res.data.data.engagement_code ?? "").trim();
+        if (resolved) navigate(`/engagements/${encodeURIComponent(resolved)}/edit`);
+      })
+      .catch((err) => setError(getApiError(err)));
   };
 
   const openChecklistForEngagementId = async (engagementId: number) => {
@@ -1199,10 +1231,13 @@ export function Engagements({
     if (state.viewEngagementId) {
       const engagementId = state.viewEngagementId;
       delete nextState.viewEngagementId;
-      void engagementsApi.get(engagementId).then((res) => {
-        const code = (res.data.data.engagement_code ?? "").trim();
-        if (code) navigate(`/engagements/${encodeURIComponent(code)}`);
-      });
+      void engagementsApi
+        .get(engagementId)
+        .then((res) => {
+          const code = (res.data.data.engagement_code ?? "").trim();
+          if (code) navigate(`/engagements/${encodeURIComponent(code)}`);
+        })
+        .catch((err) => setError(getApiError(err)));
     }
     if (state.openChecklistEngagementId) {
       const engagementId = state.openChecklistEngagementId;
@@ -1613,7 +1648,11 @@ export function Engagements({
           </div>
         </div>
       </div>
-      {statusFilters.length > 0 && statusFilters.length < STATUS_OPTIONS.length ? (
+      {debouncedSearch ? (
+        <p className="-mt-2 mb-3 text-xs text-zinc-500">
+          Searching engagements of every status for “{debouncedSearch}”.
+        </p>
+      ) : statusFilters.length > 0 && statusFilters.length < STATUS_OPTIONS.length ? (
         <p className="-mt-2 mb-3 text-xs text-zinc-500">
           Showing only {statusFilters.map((s) => formatEngagementStatusLabel(s).toLowerCase()).join(" and ")} engagements.{" "}
           <button
@@ -1872,7 +1911,7 @@ export function Engagements({
           void engagementsApi.get(engagementId).then((res) => {
             const code = (res.data.data.engagement_code ?? "").trim();
             if (code) navigate(`/engagements/${encodeURIComponent(code)}`);
-          });
+          }).catch((err) => setError(getApiError(err)));
         }}
       />
 
