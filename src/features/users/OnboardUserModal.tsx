@@ -521,10 +521,6 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                 {isCreate ? (
                   step1View === "search" ? (
                     <>
-                      <p className="text-sm text-zinc-600">
-                        Search for an existing user by name, phone, or email. Selecting them continues
-                        to booking without re-entering their details.
-                      </p>
                       <UserSearchPicker
                         value={pickedUserId ?? 0}
                         onChange={(id) => {
@@ -575,8 +571,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                     ) : (
                       <>
                         <p className="text-sm text-zinc-600">
-                          Enter user details. Phone and age are required. If the phone already exists,
-                          that account will be used.
+                          Existing phone numbers reuse that account.
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
@@ -791,8 +786,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                         <p className="text-sm text-zinc-600">
                           Confirming{" "}
                           <span className="font-medium text-zinc-900">{fullName(user)}</span> (#
-                          {user.user_id}). Onboarding uses this existing account; edit profile
-                          separately if needed.
+                          {user.user_id}).
                         </p>
                         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-zinc-200 p-4 bg-zinc-50/50">
                           {field("First name", user.first_name)}

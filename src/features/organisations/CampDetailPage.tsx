@@ -363,7 +363,7 @@ export function CampDetailPage() {
         {!initialized ? (
           <div className="space-y-3">
             <p className="text-sm text-zinc-600">
-              Onboarding requirements have not been configured for this camp yet.
+              Not configured yet.
             </p>
             <PermissionGate category="organizations" taskKey="camps" action="edit">
               <button
@@ -380,8 +380,7 @@ export function CampDetailPage() {
           <>
             {catalog.length === 0 ? (
               <p className="text-sm text-zinc-600">
-                No payload fields are defined in the catalog yet. Add fields from the camps list
-                using Manage User Onboarding Payload Fields.
+                No payload fields in the catalog yet.
               </p>
             ) : (
               SECTION_ORDER.map((sectionKey) => {

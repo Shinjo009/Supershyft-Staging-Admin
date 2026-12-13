@@ -235,11 +235,6 @@ export function ManageIndustriesModal({ open, onClose }: ManageIndustriesModalPr
                 disabled={submitting}
                 autoFocus
               />
-              {formMode === "add" && (
-                <p className="mt-1 text-xs text-zinc-500">
-                  The industry key will be generated automatically.
-                </p>
-              )}
             </div>
 
             <div className="flex justify-end gap-3 pt-2 border-t border-zinc-100 mt-6">
@@ -277,8 +272,7 @@ export function ManageIndustriesModal({ open, onClose }: ManageIndustriesModalPr
         >
           <div className="space-y-4">
             <p className="text-sm text-zinc-600">
-              Are you sure you want to delete <strong className="text-zinc-900">{deletingIndustry.industry}</strong>? 
-              This action cannot be undone. It may fail if this industry is currently assigned to an organization.
+              Delete <strong className="text-zinc-900">{deletingIndustry.industry}</strong>? This cannot be undone.
             </p>
 
             <div className="flex justify-end gap-3 pt-2 border-t border-zinc-100 mt-6">

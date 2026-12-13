@@ -596,9 +596,7 @@ export function DashboardOverview({
               <p className="text-3xl font-semibold text-zinc-900 tabular-nums leading-none">
                 {bookingCount.toLocaleString()}
               </p>
-              <p className="text-xs text-zinc-500 mt-2 leading-relaxed">
-                Serviceability sync failures that need follow-up.
-              </p>
+              <p className="text-xs text-zinc-500 mt-2 leading-relaxed">Serviceability sync failures</p>
             </div>
           )}
         </div>
@@ -612,15 +610,7 @@ export function DashboardOverview({
               {!partLoading && !partError ? (
                 <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5">
                   {totalParticipants.toLocaleString()} participants
-                  <span className="text-zinc-400"> · running and scheduled engagements</span>
-                  {issueSummary ? (
-                    <span className="text-zinc-400">
-                      {" "}
-                      · chart from {issueSummary.engagementsInScope.toLocaleString()} engagement
-                      {issueSummary.engagementsInScope === 1 ? "" : "s"}
-                      {issueSummary.limitReached ? " (first 20)" : ""}
-                    </span>
-                  ) : null}
+                  {issueSummary?.limitReached ? " · first 20 engagements" : ""}
                 </p>
               ) : null}
             </div>
@@ -636,12 +626,9 @@ export function DashboardOverview({
           ) : totalParticipants === 0 ? (
             <p className="text-sm text-zinc-500">No participants in running or scheduled engagements.</p>
           ) : issueSummary == null ? (
-            <p className="text-sm text-zinc-500">
-              Issue breakdown is unavailable (overview operations data did not load). Refresh or open
-              View all for participant details.
-            </p>
+            <p className="text-sm text-zinc-500">Issue breakdown unavailable.</p>
           ) : participantsInScope === 0 ? (
-            <p className="text-sm text-zinc-500">No participants in the scanned running or scheduled engagements.</p>
+            <p className="text-sm text-zinc-500">No participants in scope.</p>
           ) : (
             <ComparisonColumns
               participantsInScope={participantsInScope}
@@ -679,7 +666,7 @@ export function DashboardOverview({
               <p className="text-3xl font-semibold text-zinc-900 tabular-nums leading-none">
                 {notifCount.toLocaleString()}
               </p>
-              <p className="text-xs text-zinc-500 mt-2">Failed notifications that need attention.</p>
+              <p className="text-xs text-zinc-500 mt-2">Failed notifications</p>
             </div>
           )}
         </div>
@@ -703,7 +690,7 @@ export function DashboardOverview({
         </div>
         <div className="flex-1 flex flex-col justify-center">
           <p className="text-sm text-zinc-600 leading-relaxed">
-            Public page to check Healthians, Orange Health, and Redcliffe coverage by address, pincode, or Redcliffe area search.
+            Check lab coverage by address or pincode.
           </p>
           <button
             type="button"

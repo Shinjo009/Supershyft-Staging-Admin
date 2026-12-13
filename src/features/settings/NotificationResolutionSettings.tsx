@@ -64,13 +64,12 @@ export function NotificationResolutionSettings({ canEdit }: NotificationResoluti
   }
 
   const helpText = strict
-    ? "For each event, only bindings on that engagement count. If nothing is configured for that event, no message is sent—even if a matching rule exists under Automatic rules."
-    : "If an engagement has no bindings for an event, the system uses the platform rules from Automatic rules (global and per journey type).";
+    ? "Only bindings on that engagement count; otherwise nothing is sent."
+    : "Without engagement bindings, it uses the platform rules from Automatic rules.";
 
   return (
     <SettingsFormCard
       title="Notification resolution"
-      description="Control how the system chooses which notification bindings to use when an engagement event is fired."
       error={error}
       success={success}
       dirty={strict !== savedStrict}

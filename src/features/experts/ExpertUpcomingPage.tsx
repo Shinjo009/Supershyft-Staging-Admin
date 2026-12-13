@@ -47,12 +47,7 @@ export function ExpertUpcomingPage() {
   return (
     <ExpertPortalLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Upcoming</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Confirmed consultations assigned to you that are still upcoming.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold text-zinc-900">Upcoming</h1>
 
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">

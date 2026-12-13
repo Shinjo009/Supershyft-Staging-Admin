@@ -515,9 +515,6 @@ export function ChecklistTemplates() {
               <option value="internal">Internal (employees)</option>
               <option value="user">User-facing (instructions)</option>
             </select>
-            <p className="text-xs text-zinc-500 mt-1">
-              Internal templates create assignable tasks. User-facing templates show static instructions to users.
-            </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-zinc-700 mb-1">Description</label>
@@ -550,7 +547,7 @@ export function ChecklistTemplates() {
       {deactivateTarget && (
         <Modal open={!!deactivateTarget} onClose={() => setDeactivateTarget(null)} title="Deactivate template">
           <p className="text-sm text-zinc-600 mb-4">
-            This will mark &quot;{deactivateTarget.name}&quot; inactive. It won&apos;t be available for new engagements.
+            Deactivate &quot;{deactivateTarget.name}&quot;? It won&apos;t be available for new engagements.
           </p>
           <div className="flex flex-col-reverse sm:flex-row gap-2">
             <button
@@ -653,7 +650,7 @@ export function ChecklistTemplates() {
                     </p>
                   )}
                   {drawerSortedItems.length === 0 ? (
-                    <p className="text-sm text-zinc-500 mb-4">No items yet. Add the first item below.</p>
+                    <p className="text-sm text-zinc-500 mb-4">No items yet.</p>
                   ) : (
                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void onItemsDragEnd(e)}>
                       <SortableContext

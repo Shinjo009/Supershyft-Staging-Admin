@@ -1503,9 +1503,7 @@ export function Users() {
                 ? getFullName(deleteConfirm)
                 : deleteConfirm.phone}
             </span>
-            ? This removes this user&apos;s related bookings, assessments, and engagement
-            participation. Linked sub-profiles are not deleted — remove those first if needed. This
-            cannot be undone.
+            ? Bookings and assessments are removed too. Sub-profiles are kept. This cannot be undone.
           </p>
           <div className="flex flex-col-reverse sm:flex-row gap-3">
             <button
@@ -1551,8 +1549,7 @@ export function Users() {
             ))}
           </ul>
           <p className="text-zinc-600 text-sm mb-4">
-            Do you want to permanently delete {orphanEngagementConfirm.engagements.length === 1 ? "this engagement" : "these engagements"} as well?
-            If you choose no, only the user is removed and the engagement(s) remain.
+            Also delete {orphanEngagementConfirm.engagements.length === 1 ? "this engagement" : "these engagements"}?
           </p>
           <div className="flex flex-col gap-2">
             <button
@@ -1742,10 +1739,6 @@ export function Users() {
                     placeholder="e.g. Consultation Cabin 1"
                     className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
                   />
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Optional. Used in confirmation and reminder emails; auto-filled when sent from
-                    booking or engagement notifications.
-                  </p>
                 </div>
               </div>
             )}
@@ -1883,7 +1876,7 @@ export function Users() {
       >
         <div className="space-y-4">
           <p className="text-sm text-zinc-700">
-            Provide a reason to reveal this user&apos;s phone number and email. This action is logged.
+            This action is logged.
           </p>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="reveal-reason" className="text-xs font-medium text-zinc-500">

@@ -29,12 +29,12 @@ const KPI_ICONS: Partial<Record<CardId, typeof Users>> = {
   consultation_done: Stethoscope,
 };
 
-function EmptyState({ title, hint }: { title: string; hint: string }) {
+function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-1 px-4 py-10 text-center">
       <Inbox className="size-5 text-zinc-400" aria-hidden />
       <p className="text-sm font-medium text-zinc-700">{title}</p>
-      <p className="text-xs text-zinc-500">{hint}</p>
+      {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
     </div>
   );
 }
@@ -153,10 +153,7 @@ export function B2CGrid({
                 <Loader2 className="size-4 animate-spin" /> Loading…
               </div>
             ) : !summary || summary.tomorrows_collection.length === 0 ? (
-              <EmptyState
-                title="No collections tomorrow"
-                hint="Nobody is scheduled for tomorrow in B2C."
-              />
+              <EmptyState title="No collections tomorrow" />
             ) : (
               <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
                 {summary.tomorrows_collection.map((row) => (
@@ -190,7 +187,6 @@ export function B2CGrid({
       <div className="grid items-stretch gap-3 lg:grid-cols-2">
         <MetricCard
           title="Package performance"
-          description="Bookings by package in this period"
           icon={Package}
           variant="panel"
           data-testid="card-package_performance"
@@ -228,7 +224,6 @@ export function B2CGrid({
 
         <MetricCard
           title="Coupon usage"
-          description="Redemptions in this period"
           icon={Ticket}
           variant="panel"
           data-testid="card-coupon_usage"
@@ -239,10 +234,7 @@ export function B2CGrid({
               <Loader2 className="size-4 animate-spin" /> Loading…
             </div>
           ) : !summary || summary.coupons.length === 0 ? (
-            <EmptyState
-              title="No coupon usage"
-              hint="No B2C coupon redemptions in this period."
-            />
+            <EmptyState title="No coupon usage" />
           ) : (
             <ul className="divide-y divide-zinc-100">
               {summary.coupons.map((coupon) => (

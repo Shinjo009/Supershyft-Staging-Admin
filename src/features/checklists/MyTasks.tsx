@@ -314,7 +314,6 @@ export function MyTasks() {
                 onChange={(e) => setEditDue(e.target.value)}
                 className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900"
               />
-              <p className="text-xs text-zinc-500 mt-1">Clear the field and save to remove the due date.</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1" htmlFor="my-task-notes">

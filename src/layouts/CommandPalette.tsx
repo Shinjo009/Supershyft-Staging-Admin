@@ -150,7 +150,7 @@ function PaletteBody({ onClose, entries }: Omit<PaletteProps, "open">) {
         <div className="flex gap-4 border-t border-zinc-100 px-4 py-2 text-[11px] text-zinc-400">
           <span>↑↓ to move</span>
           <span>Enter to open</span>
-          <span>Ctrl/⌘ K to open this anytime</span>
+          <span>Ctrl/⌘ K</span>
         </div>
       </div>
     </div>,

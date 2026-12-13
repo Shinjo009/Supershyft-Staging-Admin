@@ -106,7 +106,7 @@ export function EngagementSetupChecklist({
         label: "Choose the lab test package",
         description: hasPackage
           ? `Lab partner: ${diagnosticProviderDisplayName(providers.primary)}`
-          : "Decides which lab partner does the blood tests.",
+          : undefined,
         to: edit("offerings"),
         icon: FlaskConical,
         done: hasPackage,
@@ -115,7 +115,7 @@ export function EngagementSetupChecklist({
     if (cfg.needsBloodCollection) {
       out.push({
         label: "Choose how blood is collected",
-        description: "At home (lab visits each person) or at the camp venue.",
+        description: undefined,
         to: edit("offerings"),
         icon: FlaskConical,
         done: Boolean(engagement.blood_collection_type),
@@ -124,7 +124,7 @@ export function EngagementSetupChecklist({
     if (isCamp) {
       out.push({
         label: "Pin the exact venue location",
-        description: "The lab needs the map location to send staff to the camp.",
+        description: undefined,
         to: edit("location"),
         icon: MapPin,
         done: engagement.latitude != null && engagement.longitude != null,
@@ -132,7 +132,7 @@ export function EngagementSetupChecklist({
       if (providers.primary === "healthians") {
         out.push({
           label: "Add the Healthians camp ID",
-          description: "Healthians shares it per camp. Camp-day bookings fail without it.",
+          description: "Needed before camp day",
           to: edit("offerings"),
           icon: Hash,
           done: Boolean(engagement.external_camp_id),
@@ -140,13 +140,11 @@ export function EngagementSetupChecklist({
       }
     }
     if (isCamp || offlineConsult) {
-      const needed = [isCamp ? "blood-test" : null, offlineConsult ? "consultation" : null].filter(Boolean).join(" and ");
+      const needed = [isCamp ? "blood" : null, offlineConsult ? "consultation" : null].filter(Boolean).join(" and ");
       const done = (!isCamp || slots.bloodCabins > 0) && (!offlineConsult || slots.consultCabins > 0);
       out.push({
         label: "Set camp days and cabins",
-        description: done
-          ? "Schedule is set."
-          : `Add dates and ${needed} cabins so people can book slots. Tick “Set up … days now” in Offerings.`,
+        description: done ? undefined : `Add ${needed} cabins`,
         to: edit(done ? "schedule" : "offerings"),
         icon: CalendarDays,
         done,
@@ -154,12 +152,7 @@ export function EngagementSetupChecklist({
     }
     out.push({
       label: "Assign the camp crew",
-      description:
-        crewCount == null
-          ? "Phlebotomists, experts and staff who run the camp."
-          : crewCount > 0
-            ? `${crewCount} assigned`
-            : "Nobody assigned yet. Add phlebotomists, experts or staff.",
+      description: crewCount != null && crewCount > 0 ? `${crewCount} assigned` : undefined,
       onClick: () => onOpenTab("assistants"),
       icon: Users,
       done: (crewCount ?? 0) > 0,
@@ -167,9 +160,7 @@ export function EngagementSetupChecklist({
     if (campNo != null && campReportReady != null) {
       out.push({
         label: "Set up the camp report",
-        description: campReportReady
-          ? "Camp report is set up."
-          : "Join an existing camp of this organisation, or start a new report.",
+        description: undefined,
         onClick: () => setCampReportOpen(true),
         icon: FileText,
         done: campReportReady,
@@ -178,10 +169,7 @@ export function EngagementSetupChecklist({
     if (messages) {
       out.push({
         label: "Turn on automatic messages",
-        description:
-          messages.on > 0
-            ? `${messages.on} of ${messages.total} messages are on.`
-            : "No messages are on, so participants get no reminders or reports by WhatsApp/email.",
+        description: `${messages.on} of ${messages.total} on`,
         onClick: () => onOpenTab("notifications"),
         icon: Bell,
         done: messages.on > 0,
@@ -191,8 +179,8 @@ export function EngagementSetupChecklist({
       out.push({
         label: "Apply a team checklist",
         description: engagement.readiness
-          ? `${engagement.readiness.done} of ${engagement.readiness.total} tasks done`
-          : "Optional: a task list the team follows for this camp.",
+          ? `${engagement.readiness.done} of ${engagement.readiness.total} done`
+          : "Optional",
         onClick: onManageChecklists,
         icon: ClipboardCheck,
         done: Boolean(engagement.readiness && engagement.readiness.total > 0),

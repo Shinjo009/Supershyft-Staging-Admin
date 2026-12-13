@@ -100,10 +100,7 @@ export function CampReportLinkModal({ open, onClose, engagement, ownReportReady,
     <>
       <Modal open={open && !initOpen} onClose={onClose} title="Camp report" maxWidthClassName="max-w-2xl">
         <div className="space-y-4 text-sm">
-          <p className="text-zinc-600">
-            A camp report sums up results for everyone in a camp. Engagements with the same camp number share
-            one report.
-          </p>
+          
           {ownReportReady ? (
             <Callout tone="success" title="This camp already has a report">
               <EntityLink to={ownCampNo != null ? `${entityPath.camp(ownCampNo)}/reports` : null}>
@@ -114,17 +111,13 @@ export function CampReportLinkModal({ open, onClose, engagement, ownReportReady,
           {error ? <Callout tone="danger">{error}</Callout> : null}
 
           <section className="space-y-2">
-            <h3 className="font-medium text-zinc-900">Part of an existing camp?</h3>
-            <p className="text-xs text-zinc-500">
-              Same organisation, with a report already set up — within 2 months of this engagement, or the
-              same year.
-            </p>
+            <h3 className="font-medium text-zinc-900">Join an existing camp</h3>
             {camps == null ? (
               <div className="flex items-center gap-2 text-zinc-500 py-2">
                 <Loader2 className="w-4 h-4 animate-spin" /> Looking for matching camps…
               </div>
             ) : candidates.length === 0 ? (
-              <p className="text-zinc-500 py-1">No matching camps with a report.</p>
+              <p className="text-zinc-500 py-1">No matching camps</p>
             ) : (
               <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
                 {candidates.map((c) => (
@@ -160,8 +153,7 @@ export function CampReportLinkModal({ open, onClose, engagement, ownReportReady,
 
           {!ownReportReady && ownCampNo != null ? (
             <section className="space-y-2 border-t border-zinc-100 pt-4">
-              <h3 className="font-medium text-zinc-900">A camp of its own?</h3>
-              <p className="text-xs text-zinc-500">Start a new report for camp {ownCampNo}.</p>
+              <h3 className="font-medium text-zinc-900">Or start a new report</h3>
               <button
                 type="button"
                 onClick={() => setInitOpen(true)}

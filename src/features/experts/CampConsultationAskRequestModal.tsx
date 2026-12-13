@@ -148,15 +148,11 @@ export function CampConsultationAskRequestModal({
           <p className="text-sm text-zinc-600">
             {mode === "consent" ? (
               <>
-                Collect health data consent from{" "}
-                <span className="font-medium text-zinc-900">{participantName}</span>. The participant must
-                confirm via OTP sent to their phone.
+                Consent from <span className="font-medium text-zinc-900">{participantName}</span> via OTP.
               </>
             ) : (
               <>
-                Record health data consent and request consultation for{" "}
-                <span className="font-medium text-zinc-900">{participantName}</span>. The participant must
-                confirm via OTP sent to their phone.
+                Consent and request for <span className="font-medium text-zinc-900">{participantName}</span> via OTP.
               </>
             )}
           </p>

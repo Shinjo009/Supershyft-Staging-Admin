@@ -243,17 +243,11 @@ export function HomeCollectionRescheduleModal({
       maxWidthClassName="max-w-xl"
     >
       <div className="space-y-5">
-        <div className="space-y-1">
-          <p className="text-sm text-zinc-600">
-            Rescheduling for <span className="font-medium text-zinc-900">{fullName(participant)}</span>
-          </p>
-          <p className="text-xs text-zinc-500">
-            Home collection via{" "}
-            <span className="font-medium text-zinc-700">
-              {diagnosticProviderLabel(diagnosticProvider)}
-            </span>
-          </p>
-        </div>
+        <p className="text-sm text-zinc-600">
+          <span className="font-medium text-zinc-900">{fullName(participant)}</span>
+          {" · "}
+          {diagnosticProviderLabel(diagnosticProvider)}
+        </p>
 
         <div className="flex items-center gap-1">
           {STEP_LABELS.map(({ step: s, label, icon: Icon }, idx) => {
@@ -293,8 +287,7 @@ export function HomeCollectionRescheduleModal({
           <div className="space-y-3">
             {addressLocked && (
               <p className="text-xs text-zinc-500">
-                Rescheduling keeps the booked address. To collect somewhere else, cancel this booking
-                and book again.
+                Address can't change. Cancel and rebook to change it.
               </p>
             )}
             <div>
@@ -420,8 +413,7 @@ export function HomeCollectionRescheduleModal({
             {!slotsLoading && selectedDate && slots.length === 0 && !slotsError && (
               <div className="text-sm text-zinc-500 text-center py-4 space-y-1">
                 <p>
-                  No slots available from {diagnosticProviderLabel(diagnosticProvider)} for this
-                  date.
+                  No slots for this date.
                 </p>
                 {slotsPartnerMessage && (
                   <p className="text-xs text-zinc-400">{slotsPartnerMessage}</p>
@@ -534,9 +526,6 @@ export function HomeCollectionRescheduleModal({
             <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
             <div>
               <h4 className="text-lg font-medium text-zinc-900">Booking Rescheduled</h4>
-              <p className="text-sm text-zinc-600 mt-1">
-                Home collection has been rescheduled successfully.
-              </p>
             </div>
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 space-y-1">
               <div>

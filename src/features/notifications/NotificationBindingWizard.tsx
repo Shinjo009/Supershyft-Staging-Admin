@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Callout } from "../../shared/ui/feedback";
+import { Callout, HelpTip } from "../../shared/ui/feedback";
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import { ArrowLeft, Check, ChevronDown, Copy, Eye, FilePlus2, Library, Loader2, Lock, Mail, Maximize2, MessageCircle, Pencil, Search } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
@@ -294,17 +294,12 @@ export function NotificationBindingWizard() {
   }, [selectedEvent?.variable_field_meta]);
 
   const templateVariableHint = useMemo(() => {
-    const base =
-      "Click a pill to insert at the cursor in the focused field, or drag onto a field.";
-    if (selectedEvent?.code !== "users.onboarded") return base;
+    if (selectedEvent?.code !== "users.onboarded") return "";
     const rt = (recipientType || prefilledRecipient || "").trim();
     if (isTeamRecipient(rt)) {
-      return `${base} For ops/assistant recipients use staff.* for who receives the message and participant.* for the enrolled user.`;
+      return "staff.* = recipient, participant.* = enrolled user.";
     }
-    if (rt === "user") {
-      return `${base} For the participant recipient, user.* and participant.* refer to the same person.`;
-    }
-    return base;
+    return "";
   }, [selectedEvent?.code, recipientType, prefilledRecipient]);
 
   const showHeaderAttachment = useMemo(
@@ -825,9 +820,7 @@ export function NotificationBindingWizard() {
             {mode === "engagement" ? (
               <p className="mt-2 text-xs text-zinc-500">Applies only to this engagement.</p>
             ) : (
-              <p className="mt-2 text-xs text-zinc-500">
-                Applies to engagements created from now on. Existing engagements keep their own messages.
-              </p>
+              <p className="mt-2 text-xs text-zinc-500">Applies to new engagements only.</p>
             )}
           </header>
           {selectedEvent && step > 1 ? (
@@ -893,7 +886,7 @@ export function NotificationBindingWizard() {
               })}
             </div>
             {filteredEvents.length === 0 ? (
-              <p className="text-sm text-zinc-500 py-8 text-center">No events match your search.</p>
+              <p className="text-sm text-zinc-500 py-8 text-center">No matching events</p>
             ) : null}
           </div>
         )}
@@ -969,30 +962,20 @@ export function NotificationBindingWizard() {
         )}
 
         {step === 3 && !selectedEvent && (
-          <p className="text-sm text-zinc-600">
-            This binding’s event could not be matched to the catalog. Use Back and pick the event again,
-            or contact engineering if the event code in the database is wrong.
-          </p>
+          <p className="text-sm text-zinc-600">Event not found in catalog. Go back and pick it again.</p>
         )}
 
         {step === 3 && selectedEvent && (
           <div className="space-y-5">
             {recipientType === "payload" ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 space-y-3">
-                <div>
-                  <p className="text-sm font-medium text-zinc-900">Payload contact field</p>
-                  <p className="text-xs text-zinc-600 mt-1">
-                    {channel === "whatsapp"
-                      ? "Choose a phone field from the API emit context."
-                      : "Choose an email field from the API emit context."}
-                    {selectedPayloadField?.cardinality === "array"
-                      ? " One message is sent per entry (e.g. each member)."
-                      : null}
-                  </p>
-                  <p className="text-xs text-zinc-500 mt-1">
-                    If the field is missing at runtime, delivery is skipped silently.
-                  </p>
-                </div>
+                <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-900">
+                  Payload contact field
+                  <HelpTip>
+                    Skipped silently if the field is missing.
+                    {selectedPayloadField?.cardinality === "array" ? " One message per entry." : null}
+                  </HelpTip>
+                </p>
                 <label className="block text-sm text-zinc-800 max-w-xl">
                   Contact path
                   <select
@@ -1016,13 +999,10 @@ export function NotificationBindingWizard() {
             ) : null}
             {selectedEvent.code === "payments.completed" && mode === "global" ? (
               <div className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-4 space-y-3 max-w-xl">
-                <div>
-                  <p className="text-sm font-medium text-zinc-900">When to send</p>
-                  <p className="text-xs text-zinc-600 mt-1">
-                    Optional. Use separate bindings for each discount code or template. If no discount
-                    should trigger a message, do not create an unconditional binding.
-                  </p>
-                </div>
+                <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-900">
+                  When to send
+                  <HelpTip>Use one rule per discount code.</HelpTip>
+                </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -1070,12 +1050,7 @@ export function NotificationBindingWizard() {
                 ) : null}
               </div>
             ) : null}
-            <div>
-              <p className="text-sm font-medium text-zinc-900">Which message should go out?</p>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                A template is the wording of the message. Saved templates can be shared by many rules.
-              </p>
-            </div>
+            <p className="text-sm font-medium text-zinc-900">Which message should go out?</p>
             <div className="grid gap-3 sm:grid-cols-2 max-w-3xl">
               <button
                 type="button"
@@ -1087,12 +1062,7 @@ export function NotificationBindingWizard() {
               >
                 <span className="flex items-start gap-3">
                   <Library className="w-5 h-5 mt-0.5 shrink-0 text-zinc-500" aria-hidden />
-                  <span>
-                    <span className="block text-sm font-medium text-zinc-900">Use an existing template</span>
-                    <span className="block text-xs text-zinc-500 mt-0.5">
-                      Pick a saved message. Best when the wording already fits.
-                    </span>
-                  </span>
+                  <span className="block text-sm font-medium text-zinc-900">Use an existing template</span>
                 </span>
               </button>
               <button
@@ -1106,12 +1076,7 @@ export function NotificationBindingWizard() {
               >
                 <span className="flex items-start gap-3">
                   <FilePlus2 className="w-5 h-5 mt-0.5 shrink-0 text-zinc-500" aria-hidden />
-                  <span>
-                    <span className="block text-sm font-medium text-zinc-900">Write a new template</span>
-                    <span className="block text-xs text-zinc-500 mt-0.5">
-                      Start fresh. Only this rule will use it.
-                    </span>
-                  </span>
+                  <span className="block text-sm font-medium text-zinc-900">Write a new template</span>
                 </span>
               </button>
             </div>
@@ -1129,9 +1094,7 @@ export function NotificationBindingWizard() {
                   />
                 </div>
                 {filteredServices.length === 0 ? (
-                  <p className="text-sm text-zinc-500">
-                    No saved templates match. Try another word, or choose “Write a new template”.
-                  </p>
+                  <p className="text-sm text-zinc-500">No matching templates</p>
                 ) : null}
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto">
                   {filteredServices.map((svc) => {
@@ -1163,16 +1126,12 @@ export function NotificationBindingWizard() {
                     );
                   })}
                 </div>
-                {editingServiceId == null ? (
-                  <p className="text-xs text-zinc-500">Pick the template to send.</p>
-                ) : templateLocked ? null : (
-                  <Callout tone="warning" title="You are changing this template everywhere">
-                    Other rules and engagements that use it will send the new wording too. Want a change only
-                    here?{" "}
+                {editingServiceId == null || templateLocked ? null : (
+                  <Callout tone="warning" title="Editing this template everywhere">
+                    Every rule using it will change.{" "}
                     <button type="button" onClick={copySelectedTemplate} className="underline font-medium">
                       Make a copy instead
                     </button>
-                    .
                   </Callout>
                 )}
               </div>
@@ -1184,7 +1143,7 @@ export function NotificationBindingWizard() {
                   <div className="space-y-4 min-w-0" data-testid="wizard-template-locked">
                     <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3">
                       <div className="flex items-center gap-2 text-xs text-zinc-500">
-                        <Lock className="w-3.5 h-3.5" aria-hidden /> Saved template · used as it is
+                        <Lock className="w-3.5 h-3.5" aria-hidden /> Saved template
                       </div>
                       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm">
                         <dt className="text-zinc-500">Name</dt>
@@ -1219,11 +1178,11 @@ export function NotificationBindingWizard() {
                       {templateMeta && channel === "whatsapp" ? <WhatsappTemplateMetaStatus meta={templateMeta} /> : null}
                     </div>
                     <div className="space-y-2">
-                      <p className="text-xs text-zinc-500">Need different wording?</p>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={copySelectedTemplate}
+                          title="Only this rule changes"
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-300 text-sm hover:bg-zinc-50"
                         >
                           <Copy className="w-4 h-4" aria-hidden /> Make a copy to change
@@ -1231,15 +1190,12 @@ export function NotificationBindingWizard() {
                         <button
                           type="button"
                           onClick={() => setTemplateLocked(false)}
+                          title="Updates every rule using this template"
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 text-amber-900 text-sm hover:bg-amber-50"
                         >
                           <Pencil className="w-4 h-4" aria-hidden /> Change it everywhere
                         </button>
                       </div>
-                      <p className="text-xs text-zinc-500">
-                        A copy only affects this rule. “Change it everywhere” also updates every other rule using
-                        this template.
-                      </p>
                     </div>
                   </div>
                 ) : (
@@ -1263,7 +1219,6 @@ export function NotificationBindingWizard() {
 
                   <label className="block text-sm text-zinc-800">
                     Display name
-                    <span className="block text-xs text-zinc-500 font-normal">Only your team sees this name.</span>
                     <input
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
@@ -1306,17 +1261,13 @@ export function NotificationBindingWizard() {
                         />
                       </details>
                       {showHeaderAttachment && !templateMeta?.found && templateName.trim() && (
-                        <p className="text-xs text-amber-800">
-                          This template name uses a document/image header — use Look up to confirm with Meta, then
-                          fill the amber attachment box below the status card.
-                        </p>
+                        <p className="text-xs text-amber-800">Media header — Look up to confirm.</p>
                       )}
                       {showHeaderAttachment && (
                         <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/80 p-3">
-                          <p className="text-sm font-medium text-zinc-900">Header attachment (PDF / image)</p>
-                          <p className="text-xs text-zinc-600">
-                            Required for this Meta template. Paste a public HTTPS link or use{" "}
-                            {"{{variable}}"} (not one of the numbered body slots below).
+                          <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-900">
+                            Header attachment (PDF / image)
+                            <HelpTip>Required. Public HTTPS link or {"{{variable}}"}.</HelpTip>
                           </p>
                           <input
                             {...fieldInputProps("wa-header-doc")}
@@ -1328,10 +1279,7 @@ export function NotificationBindingWizard() {
                           />
                           {showHeaderFilename && (
                             <div className="space-y-1 pt-1">
-                              <p className="text-xs text-zinc-600">
-                                Document filename (camp15 only) — literal name or {"{{variable}}"} sent to WhatsApp
-                                with the header link.
-                              </p>
+                              <p className="text-xs text-zinc-600">Document filename</p>
                               <input
                                 {...fieldInputProps("wa-header-filename")}
                                 value={headerDocumentFilename}
@@ -1440,11 +1388,7 @@ export function NotificationBindingWizard() {
                         />
                       ) : (
                         <p className="text-sm text-zinc-500">
-                          {templateName.trim()
-                            ? templateLookupLoading
-                              ? "Loading preview…"
-                              : "Look up the template to see a message preview."
-                            : "Enter a template name and look it up to preview."}
+                          {templateLookupLoading ? "Loading preview…" : "No preview yet"}
                         </p>
                       )}
                     </div>

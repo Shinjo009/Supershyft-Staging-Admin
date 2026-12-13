@@ -245,12 +245,7 @@ export function QuestionForm({
       )}
 
       <div className="rounded-xl border border-zinc-200 p-4 space-y-4">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-900">Question basics</h3>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Define the question identity, wording, and answer format.
-          </p>
-        </div>
+        <h3 className="text-sm font-semibold text-zinc-900">Question basics</h3>
 
         <div>
           <label className="block text-sm font-medium text-zinc-700 mb-1">
@@ -264,7 +259,6 @@ export function QuestionForm({
             placeholder="e.g. diet_preference"
             required
           />
-          <p className="mt-1 text-xs text-zinc-500">Stable key used for logic, preferences, and exports.</p>
         </div>
 
         <div>
@@ -307,7 +301,6 @@ export function QuestionForm({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-zinc-500">Choice and scale types need configured values.</p>
         </div>
 
         {showSyncWarning && syncSuggestion && (
@@ -315,10 +308,6 @@ export function QuestionForm({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-amber-800">Metsights sync may need updating</p>
-              <p className="text-xs text-amber-700 mt-0.5">
-                The question type changed. Suggested sync config for{" "}
-                <span className="font-mono font-semibold">{value.question_type}</span>:
-              </p>
               <ul className="mt-1.5 text-xs text-amber-700 space-y-0.5">
                 <li>
                   <span className="font-medium">Pull:</span>{" "}
@@ -417,11 +406,6 @@ export function QuestionForm({
             placeholder="Optional supporting text shown below the question..."
           />
         </div>
-
-        <p className="text-xs text-zinc-500">
-          Category mapping is managed from{" "}
-          <span className="font-medium text-zinc-700">Categories → Manage Questions</span>.
-        </p>
       </div>
 
       {showOptions && (
@@ -432,11 +416,6 @@ export function QuestionForm({
                 {value.question_type === "scale" ? "Accepted units" : "Options"}{" "}
                 <span className="text-red-500">*</span>
               </h3>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                {value.question_type === "scale"
-                  ? "Add every accepted unit users can submit (for example cm, ft)."
-                  : "Add answer choices users will see. Internal keys are auto-generated from labels."}
-              </p>
             </div>
             <button
               type="button"
@@ -525,10 +504,7 @@ export function QuestionForm({
           onClick={() => setAdvancedOpen((v) => !v)}
           className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left hover:bg-zinc-50 transition-colors"
         >
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-900">Advanced</h3>
-            <p className="text-xs text-zinc-500 mt-0.5">Visibility rules and auto-fill from preferences</p>
-          </div>
+          <h3 className="text-sm font-semibold text-zinc-900">Advanced</h3>
           <ChevronDown
             className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
           />

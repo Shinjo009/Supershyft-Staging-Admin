@@ -209,8 +209,7 @@ export function DiagnosticTestGroups() {
       >
         <p className="text-sm text-zinc-600 mb-4">
           Delete the default lab variant{" "}
-          <strong>{pendingDeleteRow?.group_name}</strong>? Other lab variants in this profile stay; the cheapest
-          remaining variant becomes the catalog default.
+          <strong>{pendingDeleteRow?.group_name}</strong>? Other lab variants stay.
         </p>
         <div className="flex justify-end gap-2">
           <button

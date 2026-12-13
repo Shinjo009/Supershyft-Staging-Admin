@@ -30,6 +30,7 @@ export function DiagnosticsCatalogShell({
           <Link
             key={tab.key}
             to={DIAGNOSTICS_CATALOG_PATHS[tab.key]}
+            title={tab.hint}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap ${
               activeTab === tab.key
                 ? "border-zinc-900 text-zinc-900"
@@ -40,7 +41,6 @@ export function DiagnosticsCatalogShell({
           </Link>
         ))}
       </div>
-      <p className="-mt-3 mb-5 text-xs text-zinc-500">{TABS.find((t) => t.key === activeTab)?.hint}</p>
 
       {children}
     </div>

@@ -289,7 +289,7 @@ export function AddAssistantByPhoneModal({
         {pendingPartner ? (
           <div className="space-y-4">
             <p className="text-sm text-zinc-600">
-              A partner with this phone already exists. Add them to this engagement?
+              Already exists. Add to this engagement?
             </p>
             <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-2">
               <p className="text-sm font-medium text-zinc-900">{pendingPartner.name}</p>
@@ -384,7 +384,7 @@ export function AddAssistantByPhoneModal({
 
             {showCreateFields && !exactMatch ? (
               <>
-                <p className="text-xs text-zinc-500">No matching {kind} found. Enter details to create and add.</p>
+                <p className="text-xs text-zinc-500">New {kind}.</p>
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1" htmlFor="assistant-name">
                     Name *
@@ -452,8 +452,7 @@ export function AddAssistantByPhoneModal({
               </>
             ) : exactMatch ? (
               <p className="text-xs text-zinc-500">
-                Matching {kind} found. Select from the list or submit to assign{" "}
-                <span className="font-medium">{getPartnerLabel(exactMatch)}</span>.
+                Found: <span className="font-medium">{getPartnerLabel(exactMatch)}</span>
               </p>
             ) : null}
 

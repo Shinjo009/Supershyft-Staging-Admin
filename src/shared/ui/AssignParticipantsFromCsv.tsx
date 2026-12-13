@@ -231,9 +231,8 @@ export function AssignParticipantsFromCsv({
         <div>
           <p className="text-sm font-medium text-zinc-700">Assign participants</p>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Upload a CSV with <span className="font-mono">id</span>,{" "}
-            <span className="font-mono">Phone #</span>, and <span className="font-mono">Email</span> to
-            bulk-enroll users and link them to this engagement via their Metsights record.
+            CSV columns: <span className="font-mono">id</span>, <span className="font-mono">Phone #</span>,{" "}
+            <span className="font-mono">Email</span>
           </p>
         </div>
         <button

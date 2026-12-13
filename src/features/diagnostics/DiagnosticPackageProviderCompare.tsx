@@ -139,15 +139,13 @@ export function DiagnosticPackageProviderCompare({
     return (
       <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
         {testGroupId
-          ? "Add a Healthians test group code before comparing tests."
-          : "Add a Healthians package code before comparing tests."}{" "}
+          ? "Add a Healthians test group code first."
+          : "Add a Healthians package code first."}{" "}
         {editPackagePath ? (
           <RouterLink to={editPackagePath} className="font-medium text-zinc-900 underline underline-offset-2">
             Edit package
           </RouterLink>
-        ) : (
-          <span>Set the lab code on this package first.</span>
-        )}
+        ) : null}
       </div>
     );
   }
@@ -245,8 +243,8 @@ export function DiagnosticPackageProviderCompare({
                     <p className="text-xs text-zinc-500">ID {row.provider_id}</p>
                     <p className="text-xs text-amber-700 mt-1">
                       {row.catalog_test_name
-                        ? `In catalog as ${row.catalog_test_name}, not in this package.`
-                        : "Not in our test catalog."}
+                        ? `In catalog as ${row.catalog_test_name}`
+                        : "Not in catalog"}
                     </p>
                   </div>
                 ))}
@@ -267,7 +265,6 @@ export function DiagnosticPackageProviderCompare({
                     <p className="text-sm text-zinc-900">{row.test_name}</p>
                     <GroupList names={row.group_names} />
                     <p className="text-xs text-zinc-500 mt-1">Mapped ID {row.provider_id}</p>
-                    <p className="text-xs text-amber-700">Healthians does not include this id in the product.</p>
                   </div>
                 ))}
               </div>
@@ -335,7 +332,7 @@ export function DiagnosticPackageProviderCompare({
                   <GroupList names={row.group_names} />
                   <p className="text-xs text-zinc-500 mt-1">ID {row.provider_id}</p>
                   {row.shared_provider_id && (
-                    <p className="text-xs text-amber-700 mt-0.5">Shares this Healthians id with another test in this package.</p>
+                    <p className="text-xs text-amber-700 mt-0.5">ID shared with another test</p>
                   )}
                 </div>
               ))}
@@ -350,7 +347,7 @@ export function DiagnosticPackageProviderCompare({
         filtered.only_at_provider.length === 0 &&
         filtered.not_linked.length === 0 &&
         !loading && (
-          <p className="text-sm text-zinc-500">No tests to compare. Assign test groups on the Tests tab.</p>
+          <p className="text-sm text-zinc-500">No tests to compare.</p>
         )}
     </div>
   );

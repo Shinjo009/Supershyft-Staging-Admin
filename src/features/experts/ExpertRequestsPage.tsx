@@ -72,12 +72,7 @@ export function ExpertRequestsPage() {
   return (
     <ExpertPortalLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Requests</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Pending consultation requests from online engagements waiting for expert assignment.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold text-zinc-900">Requests</h1>
 
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">

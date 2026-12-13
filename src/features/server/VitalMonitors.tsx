@@ -150,7 +150,7 @@ function MonitorPanel({
           </rect>
         </svg>
         <p className="px-2 pb-1 text-[11px] text-zinc-500">
-          Last {values.length || 0} samples · 0–100{unit} scale · updates every health run (~15m)
+          Last {values.length || 0} samples
           {thresholdPct != null ? ` · alert at ${Math.round(thresholdPct)}${unit}` : ""}
         </p>
       </div>
@@ -187,9 +187,8 @@ export function VitalMonitors({ history, loading, latestMetrics, thresholdPct = 
       <div>
         <h2 className="text-sm font-semibold text-zinc-900">Live vitals</h2>
         <p className="text-xs text-zinc-500 mt-0.5">
-          CPU, memory, and storage trends (hospital-monitor style). Storage is root filesystem usage.
           {latestMetrics
-            ? ` Latest sample from ${latestMetrics.hostname} · load ${latestMetrics.load_1m.toFixed(2)} on ${latestMetrics.cores} cores.`
+            ? `${latestMetrics.hostname} · load ${latestMetrics.load_1m.toFixed(2)} on ${latestMetrics.cores} cores`
             : ""}
         </p>
       </div>

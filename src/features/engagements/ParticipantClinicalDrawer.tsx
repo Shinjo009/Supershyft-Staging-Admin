@@ -94,7 +94,7 @@ export function ParticipantClinicalDrawer({
   ) => {
     if (!participant || !canClearClinicalData) return;
     const ok = await confirmDialog(
-      `Delete ${label} for this participant? This cannot be undone from the admin UI.`
+      `Delete ${label}? This cannot be undone.`
     );
     if (!ok) return;
     setClearing(true);
@@ -116,7 +116,7 @@ export function ParticipantClinicalDrawer({
   const handleReloadBloodFromDiagnostic = async () => {
     if (!participant || !canClearClinicalData) return;
     const ok = await confirmDialog(
-      "Re-fetch blood data from the diagnostic provider, normalize it, and update this participant's stored blood report? Existing blood parameters and raw data will be overwritten."
+      "Re-fetch blood data from the lab? Existing values will be overwritten."
     );
     if (!ok) return;
     setReloadingBlood(true);
@@ -144,7 +144,7 @@ export function ParticipantClinicalDrawer({
   const handleRegenerateBioAi = async () => {
     if (!participant || !canClearClinicalData) return;
     const ok = await confirmDialog(
-      "Regenerate the Bio AI PDF at the same link using this camp's latest MetSights data? The public URL will not change."
+      "Regenerate the Bio AI report? The link stays the same."
     );
     if (!ok) return;
     setClearing(true);
@@ -305,7 +305,7 @@ export function ParticipantClinicalDrawer({
               )}
               {hasBloodReport && !bloodReportJson && !loading && (
                 <p className="text-xs text-zinc-500">
-                  Report is on file (PDF URL or collection data). Open Participant Journey for full detail.
+                  Report on file.
                 </p>
               )}
               {(snapshot?.blood.blood_bookings.length ?? 0) > 0 && (
@@ -366,7 +366,7 @@ export function ParticipantClinicalDrawer({
               )}
               {hasBioValues && !bioAiReports && !loading && (
                 <p className="text-xs text-zinc-500">
-                  Values are on file; open Participant Journey for answer-level detail.
+                  Values on file.
                 </p>
               )}
             </div>
@@ -403,7 +403,7 @@ export function ParticipantClinicalDrawer({
               )}
               {hasFitprintValues && !fitprintReports && !loading && (
                 <p className="text-xs text-zinc-500">
-                  Values are on file; open Participant Journey for answer-level detail.
+                  Values on file.
                 </p>
               )}
             </div>

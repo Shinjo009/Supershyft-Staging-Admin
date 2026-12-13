@@ -167,7 +167,7 @@ export function TemplateVariablePills({
   fields,
   legend = "Insert variable",
   className = "",
-  hint = "Click a pill to insert at the cursor in the focused field, or drag onto a field.",
+  hint = "",
   fieldMeta,
   onInsert,
 }: TemplateVariablePillsProps & { onInsert: (field: string) => void }) {
@@ -212,7 +212,7 @@ export function TemplateVariablePills({
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-zinc-500 leading-snug">{hint}</p>
+      {hint ? <p className="text-[11px] text-zinc-500 leading-snug">{hint}</p> : null}
     </div>
   );
 }

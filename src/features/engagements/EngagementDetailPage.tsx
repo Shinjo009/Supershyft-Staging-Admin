@@ -320,9 +320,6 @@ export function EngagementDetailPage() {
             </Tooltip>
           ))}
         </div>
-        <p className="-mt-3 mb-4 text-xs text-zinc-500">
-          {visibleTabs.find((t) => t.key === resolvedTab)?.hint}
-        </p>
         {error ? (
           <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
             {error}

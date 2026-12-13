@@ -3,7 +3,7 @@ import type { WhatsappTemplateMeta } from "../../lib/api";
 export function WhatsappTemplateMetaStatus({ meta }: { meta: WhatsappTemplateMeta }) {
   if (!meta.found) {
     return (
-      <p className="text-xs text-amber-700 max-w-3xl">Template not found in Meta for this name.</p>
+      <p className="text-xs text-amber-700 max-w-3xl">Template not found in Meta.</p>
     );
   }
   return (
@@ -21,7 +21,7 @@ export function WhatsappTemplateMetaStatus({ meta }: { meta: WhatsappTemplateMet
         {meta.requires_header_document && !meta.header_format ? " · Header: media" : ""}
       </p>
       {meta.status !== "APPROVED" && (
-        <p className="text-amber-700">Only APPROVED templates can be used for sending.</p>
+        <p className="text-amber-700">Must be APPROVED to send.</p>
       )}
     </div>
   );

@@ -38,12 +38,7 @@ export function ExpertCampConsultationsPage() {
   return (
     <ExpertPortalLayout>
       <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Camp Consultation</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Offline camp engagements where you are assigned as camp crew.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold text-zinc-900">Camp Consultation</h1>
 
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">

@@ -129,18 +129,10 @@ export function OrganizationContactPersonsEditor({
 
   return (
     <div className="space-y-5 md:col-span-2 rounded-xl border border-zinc-200 p-4 bg-zinc-50/50">
-      <div>
-        <h3 className="text-sm font-semibold text-zinc-900">Who can manage this organization?</h3>
-        <p className="text-xs text-zinc-500 mt-1">
-          Assign people who should access camps, console, and reports. Leave empty if not needed yet.
-        </p>
-      </div>
+      <h3 className="text-sm font-semibold text-zinc-900">Who can manage this organization?</h3>
 
       <div className="rounded-lg border border-zinc-200 bg-white p-3">
         <h4 className="text-sm font-medium text-zinc-900">Full organization access</h4>
-        <p className="text-xs text-zinc-500 mt-1">
-          These users can see every camp, city, and department in this organization.
-        </p>
         <div className="mt-3">
           <PartnerMultiSearchPicker
             label="Organization managers"
@@ -156,10 +148,6 @@ export function OrganizationContactPersonsEditor({
       {sortedCities.length > 0 ? (
         <div className="rounded-lg border border-zinc-200 bg-white p-3">
           <h4 className="text-sm font-medium text-zinc-900">Limited access by city</h4>
-          <p className="text-xs text-zinc-500 mt-1">
-            Optional. Cities below come from this organization&apos;s engagements. Assign people who
-            should only see specific cities or departments.
-          </p>
 
           <div className="mt-3 space-y-2">
             {sortedCities.map((city) => {
@@ -223,7 +211,7 @@ export function OrganizationContactPersonsEditor({
                         </div>
                       ) : (
                         <p className="text-xs text-zinc-500">
-                          Add departments on this form to enable department-level access for {city}.
+                          Add departments to assign per department.
                         </p>
                       )}
                     </div>
@@ -237,9 +225,7 @@ export function OrganizationContactPersonsEditor({
         <div className="flex gap-2 rounded-lg border border-dashed border-zinc-300 bg-white px-3 py-3 text-xs text-zinc-600">
           <Info className="w-4 h-4 shrink-0 text-zinc-400 mt-0.5" />
           <p>
-            City and department managers can be assigned after this organization has engagements.
-            Create the organization first, add engagements with cities, then edit this organization to
-            assign scoped access.
+            City access is available once the organization has engagements.
           </p>
         </div>
       )}

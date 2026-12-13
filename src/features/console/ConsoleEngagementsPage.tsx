@@ -51,16 +51,10 @@ export function ConsoleEngagementsPage() {
       ? "Your Organization Engagements"
       : "Your Engagements";
 
-  const subtitle = isAdmin
-    ? "All scheduled and running engagements."
-    : isOrgManager
-      ? "Engagements assigned to you where you are the organization contact person."
-      : "Running engagements assigned to you as camp crew.";
-
   const emptyMessage = isAdmin
     ? "No scheduled or running engagements."
     : isOrgManager
-      ? "No engagements assigned to you for your organization."
+      ? "No engagements assigned to you."
       : "No running engagements assigned to you.";
 
   return (
@@ -71,10 +65,7 @@ export function ConsoleEngagementsPage() {
       }
     >
       <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-900">{title}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>
-        </div>
+        <h1 className="text-xl font-semibold text-zinc-900">{title}</h1>
 
         {loading ? (
           <div className="flex items-center justify-center h-48">

@@ -126,8 +126,7 @@ export function ApiTrafficPanel({
 
           {totals?.lines_missing_rt != null && totals.lines_missing_rt > 0 ? (
             <div className="px-4 py-2 text-xs text-zinc-500 bg-zinc-50">
-              {totals.lines_missing_rt.toLocaleString()} requests in window lack timing (logged before{" "}
-              <span className="font-mono">rt=</span> was enabled); latency stats use timed lines only.
+              {totals.lines_missing_rt.toLocaleString()} requests without timing (excluded from latency).
             </div>
           ) : null}
 

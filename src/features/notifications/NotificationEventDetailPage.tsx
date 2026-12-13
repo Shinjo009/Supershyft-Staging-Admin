@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { confirmDialog } from "../../shared/ui/feedback";
+import { confirmDialog, HelpTip } from "../../shared/ui/feedback";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Loader2, Plus, Pencil } from "lucide-react";
 import {
@@ -237,17 +237,10 @@ export function NotificationEventDetailPage() {
       ) : eventMissing ? (
         <div className="bg-white rounded-xl border border-zinc-200 p-8 sm:p-10 text-center max-w-lg mx-auto">
           <h2 className="text-lg font-semibold text-zinc-900">This event does not exist</h2>
-          <p className="mt-2 text-sm text-zinc-600">
-            <span className="font-mono text-zinc-800">{eventCode}</span> is not in the notification
-            events catalog and has no bindings configured.
-          </p>
-          <p className="mt-3 text-sm text-zinc-500">
-            Check the code from{" "}
-            <Link to="/notifications/notifications" className="text-zinc-900 underline">
-              Automatic rules
-            </Link>{" "}
-            or pick an event when adding a binding.
-          </p>
+          <p className="mt-2 text-sm font-mono text-zinc-600">{eventCode}</p>
+          <Link to="/notifications/notifications" className="mt-3 inline-block text-sm text-zinc-900 underline">
+            Back to Automatic rules
+          </Link>
         </div>
       ) : (
         <>
@@ -296,20 +289,15 @@ export function NotificationEventDetailPage() {
           </div>
 
           <section className="space-y-3">
-            <h3 className="text-sm font-medium text-zinc-900">Who gets which message</h3>
-            <p className="text-sm text-zinc-600">
-              Each row is one recipient (including which payload phone/email path), channel, and optional
-              condition (e.g. discount code). Different paths—such as{" "}
-              <span className="font-mono text-xs">booker.phone</span> vs{" "}
-              <span className="font-mono text-xs">members[].phone</span>—are separate rows even when the
-              condition matches. Use <span className="font-medium">Add binding</span> with the same
-              path and condition to attach another service to that row.
-            </p>
+            <h3 className="flex items-center gap-1.5 text-sm font-medium text-zinc-900">
+              Who gets which message
+              <HelpTip>One row per recipient path, channel and condition.</HelpTip>
+            </h3>
 
             <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
               {bindings.length === 0 ? (
                 <div className="py-12 px-6 text-center text-sm text-zinc-500">
-                  No bindings configured for this event yet.
+                  No bindings yet
                 </div>
               ) : (
                 <DataTable

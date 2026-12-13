@@ -242,14 +242,14 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
       if (details.code === "ENGAGEMENT_NOT_RUNNING") {
         setErrorKind("not_running");
         setError(
-          "This engagement is not running. The console is only available while the engagement status is Running."
+          "Console is available only while the engagement is Running."
         );
       } else if (details.status === 403) {
         setErrorKind("forbidden");
         setError(
           isOrgManager
-            ? "You must be assigned to this engagement and be the organization's contact person."
-            : "You must be camp crew assigned to this engagement."
+            ? "Only the assigned organisation contact can open this."
+            : "Only assigned camp crew can open this."
         );
       } else {
         setErrorKind("generic");
@@ -654,8 +654,7 @@ export function EngagementConsolePage({ engagementId: engagementIdProp }: { enga
         <div className="space-y-4">
           {isNotRunning && !hideScheduledNoteForBookingBanner && (
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-              This engagement is scheduled and not running yet. You can view participants, but
-              bookings and edits are only possible once it is running.
+              Not running yet — view only.
             </div>
           )}
           {campBookingBlocked && (

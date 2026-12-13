@@ -2172,7 +2172,7 @@ export function ParticipantsModal({
       if (details.code === "ACTIVE_LAB_BOOKINGS") {
         setDeleteNeedsForce(true);
         setDeleteError(
-          "This participant has a lab booking. Removing them does not cancel it at the lab — cancel it from the console first, or remove anyway."
+          "Has a lab booking that won't be cancelled. Cancel it in the console first, or remove anyway."
         );
       } else {
         setDeleteError(details.message);
@@ -2846,29 +2846,15 @@ export function ParticipantsModal({
               <p className="text-sm text-red-600 mb-3">{collectedAtUpdateError}</p>
             )}
             {paidUpdateError && <p className="text-sm text-red-600 mb-3">{paidUpdateError}</p>}
-            {bookingIdEditMode && canEditBookingId && (
-              <p className="text-xs text-zinc-500 mb-3">
-                Updates the current active collection&apos;s lab booking ID (same as in Blood
-                collection history).
-              </p>
-            )}
             {collectedAtEditMode && canEditCollectedAt && (
-              <p className="text-xs text-zinc-500 mb-3">
-                Sets when the sample was collected (IST) on the current active collection. Clear the
-                field to remove collected time.
-              </p>
-            )}
-            {paidEditMode && canEditPaid && (
-              <p className="text-xs text-zinc-500 mb-3">
-                Marks whether this participant has paid for a patient-paid engagement.
-              </p>
+              <p className="text-xs text-zinc-500 mb-3">Collected time in IST.</p>
             )}
             {scheduleUpdateError && (
               <p className="text-sm text-red-600 mb-3">{scheduleUpdateError}</p>
             )}
             {Object.keys(scheduleDrafts).length > 0 && (
               <p className="text-sm text-amber-700 mb-3">
-                Date changed — select a cabin and slot to complete the update.
+                Date changed — pick a cabin and slot.
               </p>
             )}
             {selectedCount === 0 && (
@@ -2919,21 +2905,12 @@ export function ParticipantsModal({
                     notReadyNames={bloodTestNotReadyNames}
                   />
                 )}
-                <span className="text-zinc-400">
-                  {selectionMode
-                    ? " — use the checkbox to select all matching participants"
-                    : " — click a participant to view details, or Select to multi-select"}
-                </span>
               </p>
             )}
 
             {isPage && (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-zinc-500">
-                  Column preset controls questionnaires and reports; use Clinical details on a row for
-                  blood, Bio AI, Fitprint, and category breakdown.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                   <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600">
                     View
                     <select
@@ -3718,18 +3695,9 @@ export function ParticipantsModal({
             {!loadBloodResult && !loadBloodError && !loadingBloodReports && (
               <>
                 <p className="text-sm text-zinc-700">
-                  Run the full blood report pipeline for{" "}
-                  <span className="font-semibold">{selectedCount}</span> selected participant
-                  {selectedCount !== 1 ? "s" : ""}:
-                </p>
-                <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                  <li>Fetch the report and digital values from the lab partner</li>
-                  <li>Update individual health report records</li>
-                  <li>Draft blood-parameter questionnaire responses</li>
-                  <li>Sync unsubmitted blood categories to Metsights</li>
-                </ul>
-                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Notifications will <span className="font-semibold">not</span> be sent.
+                  Load blood reports for{" "}
+                  <span className="font-semibold">{selectedCount}</span> participant
+                  {selectedCount !== 1 ? "s" : ""}. No notifications are sent.
                 </p>
               </>
             )}
@@ -3744,7 +3712,6 @@ export function ParticipantsModal({
                       ? `… ${loadBloodProgress.current}/${loadBloodProgress.total}`
                       : ` for ${selectedCount} participant${selectedCount !== 1 ? "s" : ""}…`}
                   </p>
-                  <p className="text-xs text-zinc-400">This may take several minutes.</p>
                 </div>
                 {loadBloodProgress && loadBloodProgress.total > 0 && (
                   <div className="w-full max-w-xs space-y-1">
@@ -3867,20 +3834,9 @@ export function ParticipantsModal({
             {!loadBioaiResult && !loadBioaiError && !loadingBioaiReports && (
               <>
                 <p className="text-sm text-zinc-700">
-                  Run the full BioAI report pipeline for{" "}
-                  <span className="font-semibold">{selectedCount}</span> selected participant
-                  {selectedCount !== 1 ? "s" : ""}:
-                </p>
-                <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                  <li>Check MetSights blood parameters are complete</li>
-                  <li>
-                    Fetch BioAI report data from MetSights (vitals optional for MetSights
-                    Essentials)
-                  </li>
-                  <li>Register permanent PDF URL and update individual health report records</li>
-                </ul>
-                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Notifications will <span className="font-semibold">not</span> be sent.
+                  Load BioAI reports for{" "}
+                  <span className="font-semibold">{selectedCount}</span> participant
+                  {selectedCount !== 1 ? "s" : ""}. No notifications are sent.
                 </p>
               </>
             )}
@@ -3895,7 +3851,6 @@ export function ParticipantsModal({
                       ? `… ${loadBioaiProgress.current}/${loadBioaiProgress.total}`
                       : ` for ${selectedCount} participant${selectedCount !== 1 ? "s" : ""}…`}
                   </p>
-                  <p className="text-xs text-zinc-400">This may take several minutes.</p>
                 </div>
                 {loadBioaiProgress && loadBioaiProgress.total > 0 && (
                   <div className="w-full max-w-xs space-y-1">
@@ -4020,9 +3975,7 @@ export function ParticipantsModal({
                 <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
                   <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5" />
                   <p className="text-sm text-red-700">
-                    This will permanently delete all individual health report rows for the selected
-                    participants in this engagement, including blood and BioAI data across all
-                    assessments. Participants and their questionnaire data will not be removed.
+                    Permanently deletes blood and BioAI reports. Participants and questionnaires are kept.
                   </p>
                 </div>
                 <p className="text-sm text-zinc-700">
@@ -4155,7 +4108,7 @@ export function ParticipantsModal({
               <>
                 {pushPackages.length === 0 ? (
                   <p className="text-sm text-red-600">
-                    No pushable assessment packages found for this engagement.
+                    No pushable assessment packages.
                   </p>
                 ) : (
                   <>
@@ -4220,13 +4173,6 @@ export function ParticipantsModal({
                       )}
                     </div>
 
-                    <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                      <li>Participants who haven&apos;t filled any questions will be skipped.</li>
-                      <li>Partially filled questionnaires will push whatever answers exist.</li>
-                      <li>Answers from all assessment packages will be merged per participant.</li>
-                      <li>Each participant is processed one at a time to avoid timeouts.</li>
-                    </ul>
-
                     {pushSelectedCategories.length > 0 && selectedCount > 0 && (
                       <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs text-zinc-700">
                         <div className="flex items-start gap-2">
@@ -4242,8 +4188,7 @@ export function ParticipantsModal({
                               {selectedCount} selected participant
                               {selectedCount === 1 ? "" : "s"} × {pushSelectedCategories.length}{" "}
                               categor
-                              {pushSelectedCategories.length === 1 ? "y" : "ies"}, one at a time.
-                              Skipped participants finish faster.
+                              {pushSelectedCategories.length === 1 ? "y" : "ies"}
                             </p>
                           </div>
                         </div>
@@ -4341,13 +4286,11 @@ export function ParticipantsModal({
             <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
               <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5" />
               <p className="text-sm text-red-700">
-                This will permanently remove this participant from the selected engagement and delete
-                linked assessments, questionnaire responses, and generated reports for this engagement
-                only.
+                Permanently removes their assessments, responses and reports for this engagement.
               </p>
             </div>
             <p className="text-sm text-zinc-700">
-              Are you sure you want to continue for{" "}
+              Delete{" "}
               <span className="font-semibold">{fullName(deleteTarget)}</span>?
             </p>
             {deleteError && <p className="text-sm text-red-600">{deleteError}</p>}
@@ -4427,14 +4370,12 @@ export function ParticipantsModal({
             <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
               <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5" />
               <p className="text-sm text-red-700">
-                This will permanently remove the selected participants from this engagement and delete
-                their linked assessments, questionnaire responses, and generated reports for this
-                engagement only. This cannot be undone.
+                Permanently removes their assessments, responses and reports for this engagement.
               </p>
             </div>
             <p className="text-sm text-zinc-700">
-              Are you sure you want to delete{" "}
-              <span className="font-semibold">{selectedCount}</span> selected participant
+              Delete{" "}
+              <span className="font-semibold">{selectedCount}</span> participant
               {selectedCount !== 1 ? "s" : ""}?
             </p>
             <ul className="text-sm text-zinc-600 list-disc list-inside max-h-32 overflow-y-auto">

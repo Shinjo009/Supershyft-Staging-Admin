@@ -329,7 +329,7 @@ export function EngagementOnboardingAssistantsPanel({
     const who = a.name || [a.first_name, a.last_name].filter(Boolean).join(" ") || a.phone || "this person";
     const ok = await confirmDialog({
       title: `Remove ${who} from the camp crew?`,
-      message: "They will no longer see this engagement in their app or console. You can add them again later.",
+      message: "They will lose access to this engagement.",
       confirmLabel: "Remove",
       tone: "danger",
     });
@@ -500,7 +500,6 @@ export function EngagementOnboardingAssistantsPanel({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-zinc-900">Add staff to this engagement</p>
-              <p className="text-xs text-zinc-500 mt-0.5">Select staff to assign</p>
             </div>
             <button
               type="button"
@@ -619,7 +618,7 @@ export function EngagementOnboardingAssistantsPanel({
 
           {otherTabsHaveMatches ? (
             <p className="text-xs text-zinc-500">
-              No matches in {activeTabLabel}. Try All or another tab.
+              No matches in {activeTabLabel}.
             </p>
           ) : null}
 

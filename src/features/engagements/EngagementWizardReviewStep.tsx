@@ -117,10 +117,6 @@ export function EngagementWizardReviewStep({
         </div>
       ) : null}
 
-      <p className="text-sm text-zinc-600">
-        Everything below is already saved. You can go back to any step to change details.
-      </p>
-
       <section className={cardClass}>
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-sm font-semibold text-zinc-900">Basics</h3>

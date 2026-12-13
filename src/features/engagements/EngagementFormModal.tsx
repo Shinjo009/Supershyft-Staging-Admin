@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { Callout, FieldLabel } from "../../shared/ui/feedback";
+import { FieldLabel, HelpTip } from "../../shared/ui/feedback";
 import { Check, ChevronDown, ChevronRight, Info } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import {
@@ -1291,7 +1291,12 @@ export function EngagementFormWizard({
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Start date *</label>
+              <FieldLabel
+                required
+                help="Same start date as other engagements from this organisation groups them into one camp."
+              >
+                Start date
+              </FieldLabel>
               <input
                 type="date"
                 value={formData.start_date}
@@ -1299,9 +1304,6 @@ export function EngagementFormWizard({
                 className={inputClass}
                 required
               />
-              <p className="text-xs text-zinc-500 mt-1">
-                Same start date as other engagements from this organisation groups them into one camp.
-              </p>
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1">End date *</label>
@@ -1329,7 +1331,7 @@ export function EngagementFormWizard({
             </div>
             {geocodeIncomplete ? (
               <p className="md:col-span-2 text-xs text-amber-700" data-testid="location-geocode-hint">
-                We could not find the exact map location. Pick an address from the suggestions.
+                Pick an address from the suggestions.
               </p>
             ) : null}
             <div>
@@ -1415,15 +1417,7 @@ export function EngagementFormWizard({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {showOfferingsEmpty && (
               <p className="md:col-span-2 text-sm text-zinc-500">
-                No type-specific offerings for this engagement type.
-                {!needsScheduleStep(
-                  selectedTypeCode,
-                  formData.blood_collection_type,
-                  formData.consultation_mode,
-                  scheduleIntent
-                ) && (
-                  <span> On-site scheduling is not used — continue to notifications.</span>
-                )}
+                No offerings for this type.
               </p>
             )}
 
@@ -1552,9 +1546,9 @@ export function EngagementFormWizard({
 
             {typeConfig.needsAssessment && (
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-zinc-700 mb-1">
+                <FieldLabel help="Copies answers from the user's latest Metsights assessment. Vitals and blood parameters are not copied.">
                   Load previous assessment questionnaires
-                </label>
+                </FieldLabel>
                 <div className="flex gap-5 py-2">
                   <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
                     <input
@@ -1586,11 +1580,6 @@ export function EngagementFormWizard({
                     No
                   </label>
                 </div>
-                <p className="text-xs text-zinc-500 mt-1">
-                  On onboard, copy questionnaire answers from the user&apos;s latest prior Metsights
-                  Basic or Pro assessment into the new assessment instance. Vitals and blood-parameter
-                  answers are not copied.
-                </p>
                 {Boolean(formData.load_prev_assessment_questionnaires) && (
                   <div className="mt-3 space-y-3 rounded-lg border border-zinc-200 p-3">
                     <p className="text-xs font-medium text-zinc-700">
@@ -1631,7 +1620,6 @@ export function EngagementFormWizard({
             {typeConfig.needsConsultation && expertTypes.length > 0 && (
               <div className="md:col-span-2 space-y-2">
                 <label className="block text-sm font-medium text-zinc-700">Expert consultations *</label>
-                <p className="text-xs text-zinc-500">Select at least 1 expert type</p>
                 <div className="flex flex-wrap gap-3">
                   {expertTypes.map((et) => (
                     <label
@@ -1661,9 +1649,12 @@ export function EngagementFormWizard({
 
             {typeConfig.needsConsultation && (
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Consultation mode *
-                </label>
+                <FieldLabel
+                  required
+                  help="Offline uses on-site consultation cabins. Online uses each expert's calendar."
+                >
+                  Consultation mode
+                </FieldLabel>
                 <select
                   value={formData.consultation_mode ?? ""}
                   onChange={(e) => handleConsultationModeChange(e.target.value || undefined)}
@@ -1675,9 +1666,6 @@ export function EngagementFormWizard({
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Offline uses on-site consultation cabins. Online uses each expert&apos;s calendar.
-                </p>
               </div>
             )}
 
@@ -1718,38 +1706,17 @@ export function EngagementFormWizard({
                     return (
                       <p className="text-xs text-zinc-500 mt-1">
                         {resolvedProviders.primary === "other"
-                          ? "Pick a diagnostic package first: it decides which lab partner and collection options are available."
-                          : `Lab partner: ${diagnosticProviderDisplayName(resolvedProviders.primary)}.${
-                              resolvedProviders.campCollectionAllowed ? "" : " Camp collection needs a Healthians package."
-                            }`}
+                          ? "Pick a diagnostic package first."
+                          : `Lab partner: ${diagnosticProviderDisplayName(resolvedProviders.primary)}`}
                       </p>
                     );
                   }
                   if (!guide || isCampCollectionProviderBlocked(formData.blood_collection_type, resolvedProviders)) return null;
-                  return (
-                    <Callout tone="info" className="mt-2" title={guide.summary}>
-                      {guide.needs.length ? (
-                        <>
-                          <span className="font-medium">You will need:</span>
-                          <ul className="mt-0.5 list-disc pl-4">
-                            {guide.needs.map((n) => (
-                              <li key={n}>{n}</li>
-                            ))}
-                          </ul>
-                        </>
-                      ) : null}
-                      {guide.automatic.length ? (
-                        <p className={guide.needs.length ? "mt-1" : ""}>
-                          <span className="font-medium">Handled automatically:</span> {guide.automatic.join("; ")}.
-                        </p>
-                      ) : null}
-                    </Callout>
-                  );
+                  return <p className="text-xs text-zinc-500 mt-1">{guide.summary}</p>;
                 })()}
                 {resolvedProviders.providersDiffer ? (
                   <p className="text-xs text-amber-700 mt-1">
-                    Male and female packages use different providers. Camp collection requires both to
-                    be Healthians.
+                    Packages use different labs. Camp needs both Healthians.
                   </p>
                 ) : null}
                 {isCampCollectionProviderBlocked(formData.blood_collection_type, resolvedProviders) ? (
@@ -1765,7 +1732,7 @@ export function EngagementFormWizard({
                 <FieldLabel
                   help="Healthians creates a camp on their side and shares its ID. Camp-day barcode bookings fail without it. You can save now and add it later."
                 >
-                  Healthians camp ID <span className="text-xs font-normal text-amber-700">(needed before camp day)</span>
+                  Healthians camp ID
                 </FieldLabel>
                 <input
                   type="number"
@@ -1779,7 +1746,7 @@ export function EngagementFormWizard({
                 />
                 {formData.external_camp_id == null ? (
                   <p className="mt-1 text-xs text-amber-700">
-                    Not added yet. Ask Healthians for the camp ID and add it before the first camp day.
+                    Needed before camp day.
                   </p>
                 ) : null}
               </div>
@@ -1806,7 +1773,7 @@ export function EngagementFormWizard({
                   </p>
                 ) : (
                   <p className="text-xs text-amber-700 mt-1">
-                    Add the venue address and pincode in the Location step to check this.
+                    Add venue address and pincode first.
                   </p>
                 )}
               </div>
@@ -1857,18 +1824,18 @@ export function EngagementFormWizard({
                   className={inputClass}
                   data-testid="engagement-slot-duration"
                 />
-                <p className="text-xs text-zinc-500 mt-1">
-                  Cabins set their own slot length in the Schedule step; this is only a fallback.
-                </p>
               </div>
             ) : null}
 
             {typeConfig.needsBloodCollection ? (
               <div className="md:col-span-2">
                 <div className="flex items-center justify-between gap-3">
-                  <label className="text-sm font-medium text-zinc-700" htmlFor="auto-booking-switch">
-                    Auto booking
-                  </label>
+                  <span className="flex items-center gap-1.5">
+                    <label className="text-sm font-medium text-zinc-700" htmlFor="auto-booking-switch">
+                      Auto booking
+                    </label>
+                    <HelpTip>On: the lab booking is made when the person is onboarded (or pays). Off: the team books each test.</HelpTip>
+                  </span>
                   <BooleanSwitch
                     id="auto-booking-switch"
                     data-testid="auto-booking-switch"
@@ -1877,11 +1844,9 @@ export function EngagementFormWizard({
                     onChange={(next) => setFormData({ ...formData, auto_booking: next })}
                   />
                 </div>
-                <p className="text-xs text-zinc-500 mt-1">
-                  {formData.blood_collection_type === "camp_collection"
-                    ? "Not used for camp collection: samples are booked by barcode on camp day."
-                    : "On: the lab booking is made as soon as the person is onboarded (or pays). Off: the team books each test."}
-                </p>
+                {formData.blood_collection_type === "camp_collection" ? (
+                  <p className="text-xs text-zinc-500 mt-1">Not used for camp collection.</p>
+                ) : null}
               </div>
             ) : null}
               </div>
@@ -1889,13 +1854,7 @@ export function EngagementFormWizard({
 
             {(showBloodScheduleOption || showConsultScheduleOption || showOnlineConsultInfo) && (
               <div className="rounded-xl border border-zinc-200 p-4 space-y-3" data-testid="onsite-schedule-card">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-900">Camp days &amp; cabins</h3>
-                  <p className="text-xs text-zinc-500 mt-0.5">
-                    Tick to add a schedule step where you pick camp dates, cabins and time slots. You can
-                    also skip it now and add or copy a schedule later.
-                  </p>
-                </div>
+                <h3 className="text-sm font-semibold text-zinc-900">Camp days &amp; cabins</h3>
 
                 {mode === "edit" && (slotSummary.bloodCabins > 0 || slotSummary.consultCabins > 0) && (
                   <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
@@ -1918,8 +1877,7 @@ export function EngagementFormWizard({
                   <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 flex gap-2">
                     <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
                     <p className="text-xs text-blue-800">
-                      Online consultations use each expert&apos;s calendar — no on-site consultation
-                      cabins are needed.
+                      Online consultations need no on-site cabins.
                     </p>
                   </div>
                 )}
@@ -1934,12 +1892,7 @@ export function EngagementFormWizard({
                       }
                       className="w-4 h-4 mt-0.5"
                     />
-                    <div>
-                      <p className="text-sm font-medium text-zinc-900">Set up blood-test camp days now</p>
-                      <p className="text-xs text-zinc-500 mt-0.5">
-                        Dates, cabins and time slots where lab staff collect samples.
-                      </p>
-                    </div>
+                    <p className="text-sm font-medium text-zinc-900">Set up blood-test camp days now</p>
                   </label>
                 )}
 
@@ -1953,12 +1906,7 @@ export function EngagementFormWizard({
                       }
                       className="w-4 h-4 mt-0.5"
                     />
-                    <div>
-                      <p className="text-sm font-medium text-zinc-900">Set up consultation days now</p>
-                      <p className="text-xs text-zinc-500 mt-0.5">
-                        Dates, cabins and time slots where experts meet participants on site.
-                      </p>
-                    </div>
+                    <p className="text-sm font-medium text-zinc-900">Set up consultation days now</p>
                   </label>
                 )}
               </div>
@@ -2024,13 +1972,6 @@ export function EngagementFormWizard({
                       No
                     </label>
                   </div>
-                  {Boolean(formData.create_profile_on_metsights) && (
-                    <p className="text-xs text-zinc-500 mt-1">
-                      {(formData.metsights_engagement_id ?? "").trim()
-                        ? "Users will be registered to the Metsights engagement on onboarding."
-                        : "A standalone Metsights profile will be created for each user on onboarding (no engagement registration)."}
-                    </p>
-                  )}
                 </div>
               </>
             )}

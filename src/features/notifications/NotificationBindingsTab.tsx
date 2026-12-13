@@ -161,10 +161,6 @@ export function NotificationBindingsTab() {
         </p>
       ) : null}
 
-      <p className="mb-3 text-xs text-zinc-500">
-        Open an event to view and edit each recipient and channel binding.
-      </p>
-
       <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
         {loading ? (
           <div className="py-12 flex justify-center">
@@ -173,8 +169,8 @@ export function NotificationBindingsTab() {
         ) : groupedData.length === 0 ? (
           <div className="py-12 px-6 text-center text-sm text-zinc-500">
             {data.length === 0
-              ? "No notification bindings yet. Add one to map events to services and recipients."
-              : "No bindings match your search."}
+              ? "No rules yet"
+              : "No matching rules"}
           </div>
         ) : (
           <DataTable

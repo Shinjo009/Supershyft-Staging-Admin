@@ -245,11 +245,6 @@ export function ImportSlotDetailModal({
   return (
     <Modal open={open} onClose={onClose} title="Copy from past engagement" maxWidthClassName="max-w-3xl">
       <div className="space-y-4">
-        <p className="text-sm text-zinc-600">
-          Reuse cabin schedules from a previous engagement with the same organization. Select the
-          cabins you want to copy — useful when running repeat camps with the same layout.
-        </p>
-
         <EngagementSearchPicker
           value={sourceEngagementId}
           onChange={setSourceEngagementId}
@@ -271,7 +266,7 @@ export function ImportSlotDetailModal({
 
         {!loading && sourceSlotDetail && rows.length === 0 && !fetchError && (
           <p className="text-sm text-zinc-500">
-            Selected engagement has no cabins matching your current schedule sections.
+            No matching cabins.
           </p>
         )}
 

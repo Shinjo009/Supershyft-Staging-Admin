@@ -95,10 +95,7 @@ export function NotificationServiceFormFields({
       </div>
 
       <div className="rounded-lg border border-zinc-200 p-4 sm:p-5 space-y-4">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-800">Delivery</h3>
-          <p className="text-xs text-zinc-500 mt-0.5">Channel and availability for this service.</p>
-        </div>
+        <h3 className="text-sm font-semibold text-zinc-800">Delivery</h3>
 
         <div>
           <label className="block text-sm font-medium text-zinc-700 mb-1">Channel</label>
@@ -131,14 +128,7 @@ export function NotificationServiceFormFields({
       </div>
 
       <div className="rounded-lg border border-zinc-200 p-4 sm:p-5 space-y-4">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-800">Content</h3>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            {form.channel === "whatsapp"
-              ? "WhatsApp template configuration for this service."
-              : "Email message content for this service."}
-          </p>
-        </div>
+        <h3 className="text-sm font-semibold text-zinc-800">Content</h3>
 
         {form.channel === "whatsapp" && (
           <>
@@ -178,12 +168,6 @@ export function NotificationServiceFormFields({
                 headerLabel={whatsappPreviewHeaderLabel}
               />
             ) : null}
-            {!readOnly && (
-              <p className="text-xs text-zinc-500">
-                Use Look up to load Meta template text. Preview uses literals from template variables JSON and
-                placeholders for mapped fields.
-              </p>
-            )}
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1">
                 Template variables (JSON)

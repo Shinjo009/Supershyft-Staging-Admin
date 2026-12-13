@@ -151,7 +151,6 @@ function AdminLayoutView() {
   const pageSubtitle = pageTitleOverride?.subtitle;
   const pageBackTo = pageTitleOverride?.backTo;
   const isDashboard = location.pathname === "/";
-  const isSettings = location.pathname.startsWith("/settings");
   const isBlogWriter = location.pathname.startsWith("/blog/editor");
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -352,14 +351,6 @@ function AdminLayoutView() {
               <h1 className="text-sm sm:text-base font-semibold text-zinc-900 truncate">{pageTitle}</h1>
               {pageSubtitle ? (
                 <p className="text-[11px] text-zinc-500 truncate leading-tight">{pageSubtitle}</p>
-              ) : isDashboard ? (
-                <p className="text-[11px] text-zinc-500 truncate leading-tight">
-                  Overview of your admin panel
-                </p>
-              ) : isSettings ? (
-                <p className="text-[11px] text-zinc-500 truncate leading-tight">
-                  Onboarding defaults, notifications, and integrations.
-                </p>
               ) : null}
             </div>
           </div>

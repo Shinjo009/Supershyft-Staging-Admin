@@ -628,7 +628,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
 
   if (!active) {
     return (
-      <div className="text-sm text-zinc-500">Select this tab to load operations tools.</div>
+      <div className="text-sm text-zinc-500">Not loaded.</div>
     );
   }
 
@@ -687,7 +687,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                 {completenessData && (
                   <div className="space-y-3">
                     {completenessData.summary.total_participants === 0 ? (
-                      <p className="text-xs text-zinc-400 italic">No participants enrolled in this engagement.</p>
+                      <p className="text-xs text-zinc-400 italic">No participants yet.</p>
                     ) : (
                       <>
                         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
@@ -752,10 +752,6 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                             tone="amber"
                           />
                         </div>
-                        <p className="text-xs text-zinc-500">
-                          Per-participant status and category breakdown are on the Participants tab — expand
-                          any row for details.
-                        </p>
                       </>
                     )}
                   </div>
@@ -813,7 +809,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
 
                 {!qStatusLoading && !qStatusError && qStatusData && qStatusData.participants.length === 0 && (
                   <p className="text-xs text-zinc-400 italic">
-                    No assessment instances found for this engagement.
+                    No assessments yet.
                   </p>
                 )}
 
@@ -836,9 +832,6 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                     </div>
 
                     <OpsLegend />
-                    <p className="text-xs text-zinc-500">
-                      Category matrix per participant is on the Participants tab (expand a roster row).
-                    </p>
                   </div>
                 )}
               </div>
@@ -1022,7 +1015,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
 
           {!assessmentsLoading && !assessmentsError && assessmentsList.length === 0 && (
             <p className="text-xs text-zinc-400 italic py-4">
-              No assessment packages assigned to this engagement.
+              No assessment packages assigned.
             </p>
           )}
 
@@ -1161,10 +1154,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
             Remove <span className="font-semibold">{assessmentDeleteConfirm?.display_name}</span> from
             all participants of this engagement?
           </p>
-          <p className="text-xs text-zinc-500">
-            This will delete local assessment data (instances, responses, reports).
-            Metsights records will not be affected.
-          </p>
+          <p className="text-xs text-zinc-500">Deletes local responses and reports. Metsights unaffected.</p>
           <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
             <button
               type="button"
@@ -1197,10 +1187,6 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         title="Assign Assessment Package"
       >
         <div className="space-y-4">
-          <p className="text-sm text-zinc-700">
-            Select a package to assign to all participants of{" "}
-            <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span>.
-          </p>
           <select
             value={engagementAssignPackageCode}
             onChange={(e) => {
@@ -1296,10 +1282,6 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         <div className="space-y-4">
           {!createProfilesResult && !createProfilesError && !creatingProfiles && (
             <>
-              <p className="text-sm text-zinc-700 mb-3">
-                Select a mode to create Metsights profiles for participants of{" "}
-                <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span>.
-              </p>
               <div className="space-y-3">
                 <label
                   className={`flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
@@ -1320,8 +1302,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                   <div>
                     <div className="text-sm font-medium text-zinc-800">Enrol for engagement (Force)</div>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Register <span className="font-semibold">all</span> participants via engagement registration,
-                      even if they already have a Metsights profile ID.
+                      All participants, even if already linked.
                     </p>
                   </div>
                 </label>
@@ -1345,8 +1326,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                   <div>
                     <div className="text-sm font-medium text-zinc-800">Enrol for engagement</div>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Register only participants who do not already have a Metsights profile ID
-                      via engagement registration. Existing profiles are skipped.
+                      Only participants not yet linked.
                     </p>
                   </div>
                 </label>
@@ -1369,8 +1349,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                   <div>
                     <div className="text-sm font-medium text-zinc-800">User Profile</div>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Create standalone Metsights profiles for participants who do not already
-                      have a Metsights profile ID. Existing profiles are skipped.
+                      Standalone profiles for participants not yet linked.
                     </p>
                   </div>
                 </label>
@@ -1378,7 +1357,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
 
               {!(engagement?.metsights_engagement_id ?? "").trim() && (
                 <p className="text-xs text-amber-600 mt-2">
-                  Engagement enrolment options are disabled because no Metsights Engagement ID is set.
+                  Enrolment needs a Metsights Engagement ID.
                 </p>
               )}
             </>
@@ -1442,11 +1421,6 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
         <div className="space-y-4">
           {!pushResult && !pushError && !pushing && (
             <>
-              <p className="text-sm text-zinc-700">
-                Push <span className="font-semibold">{pushConfirmPkg?.display_name}</span> answers for{" "}
-                <span className="font-semibold">all participants</span> of{" "}
-                <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span> to Metsights.
-              </p>
               <div>
                 <p className="text-xs font-medium text-zinc-700 mb-2">Categories to push</p>
                 <div className="space-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
@@ -1472,12 +1446,6 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                   <p className="mt-1.5 text-xs text-red-600">Select at least one category.</p>
                 )}
               </div>
-              <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                <li>Participants who haven't filled any questions will be skipped.</li>
-                <li>Partially filled questionnaires will push whatever answers exist.</li>
-                <li>Answers from all assessment packages will be merged per participant.</li>
-                <li>Each participant is processed one at a time to avoid timeouts.</li>
-              </ul>
               {pushSelectedCategories.length > 0 && pushParticipantCount > 0 && (
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs text-zinc-700">
                   <div className="flex items-start gap-2">
@@ -1493,8 +1461,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
                         {pushParticipantCount} participant
                         {pushParticipantCount === 1 ? "" : "s"} ×{" "}
                         {pushSelectedCategories.length} categor
-                        {pushSelectedCategories.length === 1 ? "y" : "ies"}, one at a time.
-                        Skipped participants finish faster.
+                        {pushSelectedCategories.length === 1 ? "y" : "ies"}
                       </p>
                     </div>
                   </div>
@@ -1502,7 +1469,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
               )}
               {pushSelectedCategories.length > 0 && pushParticipantCount === 0 && (
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs text-zinc-500">
-                  No assigned participants for this package — nothing to push.
+                  Nothing to push.
                 </div>
               )}
             </>
@@ -1587,20 +1554,8 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           {!draftBloodResult && !draftBloodError && !draftingBlood && (
             <>
               <p className="text-sm text-zinc-700">
-                Draft Metsights blood-parameter answers from each participant&apos;s lab blood
-                booking into questionnaire responses for{" "}
-                <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span>.
+                Fill blood-parameter answers from lab results. Existing answers are overwritten.
               </p>
-              <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                <li>
-                  Includes Metsights Essentials, Basic, and Pro blood package instances for this
-                  engagement.
-                </li>
-                <li>Participants without lab blood data or a Metsights record are skipped.</li>
-                <li>Existing answers for matched parameters are overwritten.</li>
-                <li>Completed assessments are included (camp remediation).</li>
-                <li>Each assessment is processed one at a time to avoid timeouts.</li>
-              </ul>
             </>
           )}
 
@@ -1686,16 +1641,8 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           {!reloadProviderBloodResult && !reloadProviderBloodError && !reloadingProviderBlood && (
             <>
               <p className="text-sm text-zinc-700">
-                Re-fetch digital lab values from the lab partner and overwrite stored blood parameters for
-                every participant in{" "}
-                <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span>.
+                Re-fetch lab values and overwrite stored blood parameters. May take several minutes.
               </p>
-              <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                <li>Always fetches fresh data from the lab (ignores saved copies).</li>
-                <li>Participants without a Metsights record or provider booking are skipped.</li>
-                <li>Does not send participant notifications.</li>
-                <li>May take several minutes for large engagements.</li>
-              </ul>
             </>
           )}
 

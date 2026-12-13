@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Search, Plus, Loader2, ShieldCheck } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
+import { HelpTip } from "../../shared/ui/feedback";
 import { Modal } from "../../shared/ui/Modal";
 import { ExportLogsTab } from "./ExportLogsTab";
 import {
@@ -758,11 +759,10 @@ export function Employees() {
           </div>
           {isFullAdmin ? (
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-2">Departments</label>
-              <p className="text-xs text-zinc-500 mb-2">
-                Ops Camp Crew members are auto-assigned as camp crew on new engagements; Expert Camp Crew
-                members auto-assign their linked expert partners.
-              </p>
+              <div className="flex items-center gap-1.5 mb-2">
+                <label className="block text-sm font-medium text-zinc-700">Departments</label>
+                <HelpTip>Camp Crew members are auto-assigned to new engagements.</HelpTip>
+              </div>
               <div className="flex flex-wrap gap-3">
                 {DEPARTMENT_OPTIONS.map((opt) => {
                   const checked = selectedDepartments.has(opt.value);
@@ -806,7 +806,7 @@ export function Employees() {
               </div>
               {isFullAdmin && (formData.phone ?? "").trim() && !expertPartnersLoading ? (
                 <p className="text-xs text-zinc-500 mt-2">
-                  Expert Camp Crew requires this employee&apos;s phone to match an active expert partner.
+                  Expert Camp Crew needs a matching expert partner phone.
                 </p>
               ) : null}
             </div>
@@ -865,9 +865,6 @@ export function Employees() {
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-zinc-500">
-              View permits read-only access. Edit also enables View. Use Configure to assign only specific tasks.
-            </p>
             <div className="border border-zinc-200 rounded-lg divide-y divide-zinc-100 max-h-[55vh] overflow-y-auto">
               {PERMISSION_METADATA.map((metadata) => {
                 const copy = permissionLabels[metadata.key] ?? metadata;
@@ -915,7 +912,7 @@ export function Employees() {
                       <div className="col-span-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 space-y-2">
                         {tasks.length === 0 && (
                           <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                            Task catalog unavailable. Restart the backend and reopen Manage access.
+                            Task catalog unavailable.
                           </p>
                         )}
                         {tasks.map((task) => {

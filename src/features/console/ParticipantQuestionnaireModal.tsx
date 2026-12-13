@@ -149,7 +149,7 @@ export function ParticipantQuestionnaireModal({
           <div className="text-center py-16 space-y-2">
             <ClipboardList className="w-10 h-10 text-zinc-300 mx-auto" />
             <p className="text-sm text-zinc-600">
-              No MetSights Basic or Pro assessment found for this participant in this engagement.
+              No MetSights Basic or Pro assessment found.
             </p>
           </div>
         ) : selectedCategory ? (

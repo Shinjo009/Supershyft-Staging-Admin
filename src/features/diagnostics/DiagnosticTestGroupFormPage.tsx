@@ -348,9 +348,6 @@ export function DiagnosticTestGroupFormPage({ mode }: { mode: FormPageMode }) {
         onClose={() => !submitting && setCopyTestsChoiceOpen(false)}
         title="Copy tests from default variant?"
       >
-        <p className="text-sm text-zinc-600 mb-4">
-          Copy tests and filter chips from the default lab&apos;s variant, or start empty and configure later.
-        </p>
         <div className="flex flex-col sm:flex-row gap-2">
           <button
             type="button"

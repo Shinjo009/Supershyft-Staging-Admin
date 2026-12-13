@@ -1491,9 +1491,7 @@ export function Organisations() {
           title="Delete Camp Reports"
         >
           <p className="text-zinc-600 text-sm mb-4">
-            This will delete all reports for camp &quot;{campReportDeleteConfirm.camp_name}&quot;:
-            the main camp report, all department reports, all city reports, and all
-            city × department reports.
+            Delete all reports for camp &quot;{campReportDeleteConfirm.camp_name}&quot;?
           </p>
           <div className="flex flex-col-reverse sm:flex-row gap-3">
             <button
@@ -1520,7 +1518,7 @@ export function Organisations() {
           title="Confirm Archive"
         >
           <p className="text-zinc-600 text-sm mb-4">
-            Archive organisation &quot;{deleteConfirm.name}&quot;? This will set status to archived.
+            Archive organisation &quot;{deleteConfirm.name}&quot;?
           </p>
           <div className="flex flex-col-reverse sm:flex-row gap-3">
             <button

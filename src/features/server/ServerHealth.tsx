@@ -192,9 +192,8 @@ function CpuAlertBanner({ alert, cpuPct }: { alert: ServerHealthCpuAlert; cpuPct
         <p className="text-sm text-red-700 mt-1">
           {alert.hostname ? `${alert.hostname} is at ` : "Usage is "}
           {cpuPct == null ? "an elevated level" : `${Math.round(cpuPct)}%`}.
-          An alert email was sent
+          Alert email sent
           {alert.last_alerted_at ? ` at ${formatRunAt(alert.last_alerted_at)}` : ""}.
-          Further emails are suppressed until CPU recovers.
         </p>
       </div>
     );
@@ -365,8 +364,7 @@ export function ServerHealth() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <p className="text-sm text-zinc-500">
-            Production server health checks (refreshes every 60 seconds).
-            {current?.latest_metrics?.hostname ? ` Host ${current.latest_metrics.hostname}.` : ""}
+            {current?.latest_metrics?.hostname ? `Host ${current.latest_metrics.hostname}.` : ""}
             {formatLoad(current?.latest_metrics) ? ` ${formatLoad(current?.latest_metrics)}.` : ""}
             {lastRefreshedAt ? ` Last updated ${lastRefreshedAt.toLocaleTimeString()}.` : ""}
           </p>
@@ -420,7 +418,6 @@ export function ServerHealth() {
       <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
         <div className="px-4 sm:px-5 py-4 border-b border-zinc-100">
           <h2 className="text-sm font-semibold text-zinc-900">Current checks</h2>
-          <p className="text-xs text-zinc-500 mt-0.5">Latest run, grouped by category</p>
         </div>
 
         {loadingCurrent ? (

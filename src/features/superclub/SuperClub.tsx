@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Loader2, Search } from "lucide-react";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
 import { Modal } from "../../shared/ui/Modal";
-import { PageHeaderActions } from "../../layouts/PageHeaderActions";
 import { usePermissions } from "../../contexts/PermissionContext";
 import {
   superclubApi,
@@ -238,19 +237,13 @@ export function SuperClub() {
 
   const emptyMessage =
     meta.playlists_submitted === 0 && !debouncedSearch && sportFilters.length === 0
-      ? "No sports playlists yet. Choices appear here when users complete Super Club early access."
+      ? "No sports playlists yet."
       : sportFilters.length === 1
         ? `No users match ${labelForSportId(sportFilters[0])}${sportFilters[0] === "other" ? "" : ""}.`
         : "No users match the current filters.";
 
   return (
     <div>
-      <PageHeaderActions>
-        <p className="text-sm text-zinc-500 hidden sm:block">
-          Super Club early-access sports playlists
-        </p>
-      </PageHeaderActions>
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <div className="rounded-xl border border-zinc-200 bg-white p-4">
           <p className="text-xs font-medium text-zinc-500 uppercase tracking-wide">Playlists</p>

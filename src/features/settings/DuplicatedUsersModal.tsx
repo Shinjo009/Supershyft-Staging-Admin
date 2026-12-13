@@ -69,11 +69,6 @@ export function DuplicatedUsersModal({ open, onClose }: DuplicatedUsersModalProp
 
   return (
     <Modal open={open} onClose={onClose} title="Duplicated users" maxWidthClassName="max-w-2xl">
-      <p className="text-sm text-zinc-500 mb-4">
-        Users grouped by the last 10 digits of their phone number (e.g.{" "}
-        <span className="font-mono text-xs">+91…</span> and a number without country code).
-      </p>
-
       {error ? (
         <p className="text-sm text-red-600 mb-4" role="alert">
           {error}
@@ -85,7 +80,7 @@ export function DuplicatedUsersModal({ open, onClose }: DuplicatedUsersModalProp
           <Loader2 className="w-8 h-8 animate-spin text-zinc-400" />
         </div>
       ) : groups.length === 0 ? (
-        <p className="text-sm text-zinc-600 py-6 text-center">No duplicate phone numbers found.</p>
+        <p className="text-sm text-zinc-600 py-6 text-center">No duplicates found</p>
       ) : (
         <div className="space-y-6">
           <p className="text-xs text-zinc-500">

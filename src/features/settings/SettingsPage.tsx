@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, Pause, Play, RefreshCw, ScrollText, Users } from "lucide-react";
+import { HelpTip } from "../../shared/ui/feedback";
 import { DuplicatedUsersModal } from "./DuplicatedUsersModal";
 import { MetsightsBloodMappingSection } from "./MetsightsBloodMappingSection";
 import { useNavigate } from "react-router-dom";
@@ -216,7 +217,7 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
         geocoding_provider: geocodingProvider,
       });
       setGeocodingProvider(res.data.data?.geocoding_provider ?? "google");
-      setGeocodingProviderSaveOk("Saved. Address search will use this provider (with automatic fallback).");
+      setGeocodingProviderSaveOk("Saved.");
     } catch (err) {
       setGeocodingProviderError(getApiError(err));
     } finally {
@@ -474,7 +475,7 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
     <div className="space-y-6">
       {!mayEditSettings && (
         <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
-          Read-only access. You can view settings but not change them.
+          Read-only access
         </div>
       )}
 
@@ -502,15 +503,10 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
         <div className="space-y-6">
       <section className="bg-white border border-zinc-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900">Metsights profile sync</h2>
-            <p className="text-xs text-zinc-500 mt-1 max-w-lg">
-              Import participant profiles from Metsights into local users. Profiles that already have a matching{" "}
-              <code className="bg-zinc-100 px-1 rounded">metsights_profile_id</code> are skipped. Existing users with
-              the same phone (with or without +91) are linked and receive the Metsights profile id. If that user already
-              has a different Metsights profile id, a sub-profile is created instead.
-            </p>
-          </div>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+            Metsights profile sync
+            <HelpTip>Existing users are matched by phone; already-linked profiles are skipped.</HelpTip>
+          </h2>
           <button
             type="button"
             onClick={() => void refreshMsStats()}
@@ -546,7 +542,7 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
 
         {msStats && msStats.estimated_not_imported > 0 ? (
           <p className="text-xs text-zinc-500">
-            ~{formatCount(msStats.estimated_not_imported)} Metsights profiles may still need import (estimate).
+            ~{formatCount(msStats.estimated_not_imported)} not yet imported
           </p>
         ) : null}
 
@@ -692,15 +688,10 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
 
       <section className="bg-white border border-zinc-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900">Engagements sync</h2>
-            <p className="text-xs text-zinc-500 mt-1 max-w-lg">
-              For each local user with a{" "}
-              <code className="bg-zinc-100 px-1 rounded">metsights_profile_id</code>, fetch MetSights records and
-              create B2C engagements, participants, and assessment instances. FitPrint records and already-imported{" "}
-              <code className="bg-zinc-100 px-1 rounded">metsights_record_id</code> values are skipped.
-            </p>
-          </div>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+            Engagements sync
+            <HelpTip>Imports Metsights records as B2C engagements. Already-imported records are skipped.</HelpTip>
+          </h2>
           <button
             type="button"
             onClick={() => void refreshEngStats()}
@@ -879,7 +870,7 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
         <div className="space-y-6">
           <SettingsFormCard
             title="Geocoding provider"
-            description="Primary provider for address search. If the primary returns no results or errors, the other provider is tried automatically."
+            description="Falls back to the other provider on failure."
             error={geocodingProviderError}
             success={geocodingProviderSaveOk}
             dirty={geocodingDirty}
@@ -920,9 +911,6 @@ export function SettingsPage({ activeTab }: { activeTab: SettingsTabKey }) {
           {mayEditUsers ? (
             <section className="bg-white border border-zinc-200 rounded-xl p-5">
               <h2 className="text-sm font-semibold text-zinc-900">Users</h2>
-              <p className="text-xs text-zinc-500 mt-1 max-w-lg">
-                Find accounts that share the same phone number and remove duplicates.
-              </p>
               <button
                 type="button"
                 onClick={() => setDuplicatesModalOpen(true)}

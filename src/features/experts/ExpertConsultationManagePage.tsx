@@ -466,9 +466,7 @@ export function ExpertConsultationManagePage() {
               <div className="px-4 py-3 border-b border-zinc-100 flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-zinc-900">Shared records</h2>
-                  <p className="text-xs text-zinc-500 mt-0.5">
-                    Visible only when the patient has given consent.
-                  </p>
+                  <p className="text-xs text-zinc-500 mt-0.5">Requires patient consent</p>
                 </div>
                 {needsAskConsentFromManageDetail(detail) ? (
                   <button
@@ -538,7 +536,7 @@ export function ExpertConsultationManagePage() {
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-400 gap-2 px-6 text-center">
                     <FileText className="w-10 h-10" />
                     <p className="text-sm">
-                      Select BioAI, Blood report, or Questionnaire to view here
+                      Select a record to view
                     </p>
                   </div>
                 )}
@@ -546,12 +544,7 @@ export function ExpertConsultationManagePage() {
             </section>
 
             <section className="bg-white border border-zinc-200 rounded-xl p-4 space-y-4">
-              <div>
-                <h2 className="text-sm font-semibold text-zinc-900">Consultation notes</h2>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Save a summary and attachments for this session.
-                </p>
-              </div>
+              <h2 className="text-sm font-semibold text-zinc-900">Consultation notes</h2>
 
               <div>
                 <label className="text-xs text-zinc-500 block mb-1">Summary</label>

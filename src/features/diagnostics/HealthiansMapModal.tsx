@@ -233,10 +233,7 @@ export function HealthiansMapModal({
       return (
         <div className="py-8 text-center">
           <p className="text-sm text-zinc-600">
-            Parameter mapping is not available for this diagnostic provider.
-          </p>
-          <p className="text-sm text-zinc-500 mt-1">
-            Only Healthians and Orange Health packages support parameter mapping.
+            Mapping is only available for Healthians and Orange Health.
           </p>
         </div>
       );
@@ -246,10 +243,7 @@ export function HealthiansMapModal({
       return (
         <div className="py-8 text-center">
           <p className="text-sm text-zinc-600">
-            This package does not have a {providerLabel} Package ID configured.
-          </p>
-          <p className="text-sm text-zinc-500 mt-1">
-            Please set the {providerLabel} Package ID on the package first.
+            Set the {providerLabel} Package ID on the package first.
           </p>
         </div>
       );
@@ -296,7 +290,7 @@ export function HealthiansMapModal({
             <div className="min-w-0">
               <p className="text-xs text-amber-700 font-medium">Currently mapped</p>
               <p className="text-sm text-zinc-900">External Parameter ID: {currentHealthiansParameterId}</p>
-              <p className="text-xs text-amber-600">This ID was not found in the current constituents list.</p>
+              <p className="text-xs text-amber-600">ID not found in constituents.</p>
             </div>
           </div>
         )}
@@ -359,8 +353,7 @@ export function HealthiansMapModal({
       >
         <div className="space-y-3">
           <p className="text-sm text-zinc-600">
-            Map <span className="font-semibold text-zinc-900">{testName}</span>{" "}
-            to a {providerLabel} constituent parameter.
+            Test: <span className="font-semibold text-zinc-900">{testName}</span>
           </p>
 
           {error && (

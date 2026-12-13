@@ -267,9 +267,6 @@ export function QuestionnaireQuestionWizard({
             {category.display_name}
           </p>
           <h3 className="text-lg font-semibold text-zinc-900">Submit category</h3>
-          <p className="text-sm text-zinc-500">
-            All required questions are ready. Submit to mark this category complete.
-          </p>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
 

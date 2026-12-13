@@ -417,10 +417,10 @@ export function EngagementNotificationModal({
 
   const scopeHint = engagement
     ? scopedRecipients != null
-      ? `Sending to ${totalRecipients} selected participant${totalRecipients === 1 ? "" : "s"} only.`
+      ? `${totalRecipients} selected participant${totalRecipients === 1 ? "" : "s"}`
       : recipientsLoaded
-      ? `Participants enrolled on this engagement only (${totalRecipients} user${totalRecipients === 1 ? "" : "s"}).`
-      : "Load recipients to see how many users will receive this notification."
+      ? `${totalRecipients} participant${totalRecipients === 1 ? "" : "s"}`
+      : ""
     : "";
 
   return (
@@ -583,7 +583,7 @@ export function EngagementNotificationModal({
 
         {!recipientsLoading && recipientsLoaded && totalRecipients === 0 && (
           <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            No participants found. Add participants before sending notifications.
+            No participants found.
           </p>
         )}
 

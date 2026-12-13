@@ -9,7 +9,7 @@ export function Dashboard() {
     return (
       <AccessDenied
         title="No admin access assigned"
-        description="Your account is active, but no admin categories have been assigned yet. Contact a full administrator."
+        description="Contact an administrator for access."
         showHome={false}
       />
     );

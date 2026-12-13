@@ -216,7 +216,7 @@ function ExpertTypesTab() {
               onChange={(e) => setFormTypeKey(e.target.value)}
               placeholder="e.g. doctor"
             />
-            <p className="text-xs text-zinc-400 mt-1">Lowercase slug, used as identifier</p>
+            <p className="text-xs text-zinc-400 mt-1">Lowercase slug</p>
           </label>
           <label className="block">
             <span className="text-zinc-600 text-xs">Display Name *</span>
@@ -817,8 +817,7 @@ function ExpertsListTab({
             ) : null}
             {viewPartner && String(viewPartner.role || "").toLowerCase() !== "expert" ? (
               <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                Partner role is not Expert. Delete this profile or correct the partner role on the
-                Partners page.
+                Partner role is not Expert.
               </p>
             ) : null}
             <div className="text-zinc-600">
@@ -1194,7 +1193,7 @@ function ExpertsListTab({
                     }))
                   }
                 />
-                <p className="text-xs text-zinc-400 mt-1">Leave empty for no end date (permanent)</p>
+                <p className="text-xs text-zinc-400 mt-1">Leave empty for no end date</p>
               </label>
             </div>
 

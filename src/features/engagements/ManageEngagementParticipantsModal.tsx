@@ -328,11 +328,6 @@ export function ManageEngagementParticipantsModal({
         maxWidthClassName="max-w-6xl"
       >
         <div className="space-y-4">
-          <p className="text-sm text-zinc-600">
-            Select a source engagement, select one or more participants, choose a target
-            engagement, then move.
-          </p>
-
           <div className="flex flex-col lg:flex-row gap-4 items-stretch">
             <section className="flex-1 min-w-0 space-y-3 rounded-lg border border-zinc-200 p-3">
               <h3 className="text-sm font-medium text-zinc-900">1. Source engagement</h3>
@@ -405,7 +400,7 @@ export function ManageEngagementParticipantsModal({
               </div>
               {!sourceEngagement ? (
                 <p className="text-sm text-zinc-500 py-8 text-center">
-                  Select a source engagement to list participants.
+                  No source selected.
                 </p>
               ) : (
                 <>
@@ -473,7 +468,7 @@ export function ManageEngagementParticipantsModal({
               <h3 className="text-sm font-medium text-zinc-900">3. Target engagement</h3>
               {!showTargetSection ? (
                 <p className="text-sm text-zinc-500 py-8 text-center">
-                  Select one or more participants to choose a target engagement.
+                  Select participants first.
                 </p>
               ) : (
                 <>
@@ -544,8 +539,7 @@ export function ManageEngagementParticipantsModal({
       >
         <div className="space-y-4">
           <p className="text-sm text-zinc-700">
-            Are you sure you want to move the selected participant
-            {selectedParticipants.length === 1 ? "" : "s"} to the selected engagement?
+            Move {selectedParticipants.length === 1 ? "this participant" : "these participants"}?
           </p>
 
           <div className="rounded-lg border border-zinc-200 p-3 space-y-2">
@@ -618,7 +612,7 @@ export function ManageEngagementParticipantsModal({
       >
         <div className="space-y-4">
           <p className="text-sm text-zinc-700">
-            Would you like to delete this engagement
+            Delete
             {emptySourceEngagement ? (
               <>
                 {" "}
@@ -627,7 +621,7 @@ export function ManageEngagementParticipantsModal({
                 </span>
               </>
             ) : null}
-            ? It now has 0 participants.
+? It has no participants left.
           </p>
           {deleteError ? <p className="text-sm text-red-600">{deleteError}</p> : null}
           <div className="flex justify-end gap-2">

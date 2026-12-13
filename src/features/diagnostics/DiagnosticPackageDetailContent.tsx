@@ -1132,10 +1132,6 @@ export function DiagnosticPackageDetailContent({
 
                     <div data-testid="diag-overview-filter-chips">
                       <h4 className="text-sm font-medium text-zinc-900 mb-2">Filter chips</h4>
-                      <p className="text-xs text-zinc-500 mb-3">
-                        Assign catalog chips to this package for pill-bar filtering (
-                        {packageFilterChips.length} assigned).
-                      </p>
                       <div className="flex flex-wrap gap-2 mb-3">
                         {packageFilterChips.map((chip) => (
                           <span
@@ -1200,7 +1196,7 @@ export function DiagnosticPackageDetailContent({
             <div className="space-y-3">
               {groupForkNote && (
                 <div className="p-3 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm">
-                  This group was copied for this package only; the library group is unchanged.
+                  Group copied for this package only.
                 </div>
               )}
               {assignGroupsNote && (
@@ -1236,7 +1232,7 @@ export function DiagnosticPackageDetailContent({
                           <span className="font-medium text-zinc-900">{mappedTests}</span>
                           <span> out of </span>
                           <span className="font-medium text-zinc-900">{totalTests}</span>
-                          <span> have a Healthians ID (could not verify with Healthians)</span>
+                          <span> have a Healthians ID (unverified)</span>
                         </p>
                         <button
                           type="button"
@@ -1327,7 +1323,7 @@ export function DiagnosticPackageDetailContent({
               <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3">
                 <h3 className="text-sm font-medium text-zinc-900">Assigned Test Groups</h3>
                 {testGroups.length === 0 ? (
-                  <p className="text-sm text-zinc-500">No test groups assigned. Use the button below to assign.</p>
+                  <p className="text-sm text-zinc-500">No test groups assigned.</p>
                 ) : (
                   <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void onAssignedGroupsDragEnd(event)}>
                     <SortableContext items={testGroups.map((group) => group.group_id)} strategy={verticalListSortingStrategy}>

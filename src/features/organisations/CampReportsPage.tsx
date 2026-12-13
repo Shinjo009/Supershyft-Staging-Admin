@@ -355,7 +355,7 @@ function BtsModalBody({
   if (data == null) {
     return (
       <p className="text-sm text-zinc-500">
-        No validation data yet. Confirm validate to generate it.
+        No validation data yet.
       </p>
     );
   }
@@ -1744,8 +1744,7 @@ function BtsModalBody({
                         )}
                         {ranking.length > selected.length && (
                           <p className="text-[10px] text-zinc-500">
-                            {ranking.length - selected.length} more item(s) were counted but
-                            not shown because we only keep the top 3 on the chart.
+                            +{ranking.length - selected.length} more not shown (top 3 only)
                           </p>
                         )}
                       </div>
@@ -3394,7 +3393,7 @@ export function CampReportsPage() {
         </div>
       ) : sortedReports.length === 0 ? (
         <div className="rounded-xl border border-zinc-200 bg-white px-4 py-8 text-center text-sm text-zinc-500">
-          No camp reports found for this camp. Initialize reports from the camps list first.
+          No camp reports for this camp.
         </div>
       ) : (
         <div className="space-y-3">
@@ -3456,7 +3455,7 @@ export function CampReportsPage() {
                   <div className="px-4 pb-4 pt-1 border-t border-zinc-100">
                     {sections.length === 0 ? (
                       <p className="text-sm text-zinc-500 py-3">
-                        No report sections configured. Add sections from Manage Report Sections on the camps page.
+                        No report sections configured.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
@@ -3591,8 +3590,7 @@ export function CampReportsPage() {
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                   {confirmModal.action?.kind === "refresh_all" ? (
                     <>
-                      One or more sections are estimated to exceed the {confirmModal.estimate.timeout_seconds}s
-                      timeout and cannot be started.
+                      Some sections exceed the {confirmModal.estimate.timeout_seconds}s timeout:
                       <ul className="mt-2 list-disc list-inside text-xs space-y-0.5">
                         {confirmModal.estimate.operations
                           .filter((op) => !op.allowed)
@@ -3607,8 +3605,7 @@ export function CampReportsPage() {
                     </>
                   ) : (
                     <>
-                      This operation is estimated to take longer than the{" "}
-                      {confirmModal.estimate.timeout_seconds}s client timeout. It cannot be started.
+                      Exceeds the {confirmModal.estimate.timeout_seconds}s timeout. Cannot start.
                     </>
                   )}
                 </div>
@@ -3684,7 +3681,7 @@ export function CampReportsPage() {
                 />
               </div>
               <p className="text-xs text-zinc-500">
-                Keep this window open. Every report scope is refreshed one section at a time.
+                Keep this window open.
               </p>
             </>
           ) : (

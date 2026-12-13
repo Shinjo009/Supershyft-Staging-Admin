@@ -144,10 +144,6 @@ export function MetsightsSyncConfigModal({
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-blue-800">Suggested config for this question type</p>
-              <p className="text-xs text-blue-700 mt-0.5">
-                Based on question type{" "}
-                <span className="font-mono font-semibold">{questionType}</span>, the recommended strategies are:
-              </p>
               <ul className="mt-1.5 text-xs text-blue-700 space-y-0.5">
                 <li>
                   <span className="font-medium">Pull:</span>{" "}

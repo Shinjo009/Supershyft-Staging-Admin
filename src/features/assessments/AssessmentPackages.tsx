@@ -1256,17 +1256,7 @@ export function AssessmentPackages() {
           {!resetSyncResult ? (
             <>
               <p className="text-sm text-zinc-600">
-                This will create or update the four Metsights API categories (
-                <span className="font-medium text-zinc-800">physical-measurement</span>,{" "}
-                <span className="font-medium text-zinc-800">vitals</span>,{" "}
-                <span className="font-medium text-zinc-800">diet-lifestyle-parameters</span>,{" "}
-                <span className="font-medium text-zinc-800">fitness-parameters</span>
-                ), assign questions by <code className="text-xs bg-zinc-100 px-1 rounded">question_key</code>, and
-                overwrite <code className="text-xs bg-zinc-100 px-1 rounded">metsights_sync</code> from the codebase
-                registry.
-              </p>
-              <p className="text-sm text-zinc-500">
-                Existing SuperShyft UX categories and question definitions are not changed.
+                Overwrites Metsights categories and sync configs from the codebase.
               </p>
               {resetSyncError && (
                 <p className="text-sm text-red-600">{resetSyncError}</p>
@@ -1360,15 +1350,8 @@ export function AssessmentPackages() {
           {!reloadBloodResult ? (
             <>
               <p className="text-sm text-zinc-600">
-                This will <span className="font-medium text-red-700">delete all existing blood-parameter questions</span>{" "}
-                and any saved responses for those keys, then recreate ~49 scale questions from the Metsights OPTIONS
-                schema (e.g. <code className="text-xs bg-zinc-100 px-1 rounded">haemoglobin</code> with unit{" "}
-                <code className="text-xs bg-zinc-100 px-1 rounded">g/dL</code>).
-              </p>
-              <p className="text-sm text-zinc-500">
-                Metsights categories <span className="font-medium text-zinc-800">blood-parameters</span> and{" "}
-                <span className="font-medium text-zinc-800">advanced-blood-parameters</span> will be configured with
-                push/pull sync to the corresponding Metsights API endpoints.
+                <span className="font-medium text-red-700">Deletes all blood-parameter questions and responses</span>,
+                then recreates them from Metsights.
               </p>
               {reloadBloodError && (
                 <p className="text-sm text-red-600">{reloadBloodError}</p>

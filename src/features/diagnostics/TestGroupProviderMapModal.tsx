@@ -200,7 +200,6 @@ export function TestGroupProviderMapModal({
 
         {step === "provider" ? (
           <div className="space-y-3">
-            <p className="text-zinc-600">Choose the lab provider for this test group.</p>
             <select
               value={providerChoice}
               onChange={(e) => setProviderChoice(e.target.value as ProviderChoice)}
@@ -226,7 +225,6 @@ export function TestGroupProviderMapModal({
 
         {step === "search" ? (
           <div className="space-y-3">
-            <p className="text-zinc-600">Search Healthians profiles and select one to map.</p>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
               <input
@@ -298,8 +296,7 @@ export function TestGroupProviderMapModal({
               <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
                 <p className="font-medium mb-1">This group is on packages with other labs.</p>
                 <p className="text-sm">
-                  Saving will create a <span className="font-medium">new lab variant</span> with this provider and
-                  suggest reassigning matching packages. Other packages can keep the unmapped group.
+                  Saving creates a <span className="font-medium">new lab variant</span> for this provider.
                 </p>
                 <ul className="mt-2 text-xs text-amber-900/90 list-disc pl-4 space-y-0.5">
                   {mismatchPackages.map((pkg) => (

@@ -154,9 +154,7 @@ export function CampReportInitMenu({
         maxWidthClassName="max-w-md"
         zIndexClassName={zIndexClassName}
       >
-        <p className="text-sm text-zinc-600 mb-4">
-          Choose how to initialize camp reports for camp {campNo}.
-        </p>
+        <p className="text-sm text-zinc-600 mb-4">Camp {campNo}</p>
         <div className="space-y-2">
           <button
             type="button"
@@ -165,7 +163,6 @@ export function CampReportInitMenu({
             className="w-full rounded-lg border border-zinc-200 px-3 py-3 text-left text-sm hover:bg-zinc-50 disabled:opacity-50"
           >
             <div className="font-medium text-zinc-900">Init Main Camp</div>
-            <div className="text-zinc-500 mt-0.5">Create only the overall camp report.</div>
           </button>
           <button
             type="button"
@@ -174,10 +171,6 @@ export function CampReportInitMenu({
             className="w-full rounded-lg border border-zinc-200 px-3 py-3 text-left text-sm hover:bg-zinc-50 disabled:opacity-50"
           >
             <div className="font-medium text-zinc-900">Init with all Cities and Departments</div>
-            <div className="text-zinc-500 mt-0.5">
-              Create the main report, all departments, all cities, and every city × department
-              combination.
-            </div>
           </button>
         </div>
         {loading && (

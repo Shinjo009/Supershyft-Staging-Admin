@@ -253,8 +253,8 @@ export function DiagnosticTestGroupDetailContent({ groupId, onUpdated }: Diagnos
           <div className="flex-1 min-w-0">
             <p>
               {(detail.diagnostic_provider ?? "").trim()
-                ? "This test group is missing a lab profile code. Map it to a lab catalog profile before using it on packages."
-                : "This variant has no lab provider set. Map it to a lab catalog profile before using it on packages."}
+                ? "Missing lab profile code. Map it before using on packages."
+                : "No lab provider set. Map it before using on packages."}
             </p>
           </div>
         </div>

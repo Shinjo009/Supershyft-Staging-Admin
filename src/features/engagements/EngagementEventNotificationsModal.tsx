@@ -37,12 +37,9 @@ export function EngagementEventNotificationsModal({
   return (
     <Modal open={open} onClose={onClose} title={event.name} maxWidthClassName="max-w-2xl">
       <div className="space-y-4" data-testid="engagement-event-notifications-modal">
-        <p className="text-sm text-zinc-600">
-          Choose who receives this automated message and which template is used.
-        </p>
         {platformDefaultsOnly ? (
           <p className="text-sm text-zinc-600">
-            These are platform defaults for this event. Customize to override for this engagement.
+            Using platform defaults.
           </p>
         ) : null}
 
@@ -108,7 +105,7 @@ export function EngagementEventNotificationsModal({
                 onClick={() => onCustomizePlatformDefaults()}
                 className="text-sm font-medium text-zinc-700 hover:text-zinc-900 underline-offset-2 hover:underline"
               >
-                Use recommended settings for this engagement
+                Use recommended settings
               </button>
             ) : (
               <span />

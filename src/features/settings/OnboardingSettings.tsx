@@ -435,7 +435,7 @@ export function OnboardingSettings({ canEdit }: OnboardingSettingsProps) {
 
       <SettingsFormCard
         title="Defaults by journey type"
-        description="Each journey type is saved on its own. Changes here apply to new public, family, and admin-onboarded B2C users; existing engagements are unchanged."
+        description="Applies to new B2C users only."
         success={typeSaveOk}
         dirty={activeTypeDirty}
         saving={savingType}

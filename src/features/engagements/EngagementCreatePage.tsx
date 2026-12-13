@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Building2, CalendarDays, Check, ChevronDown, Info, Loader2, Sparkles } from "lucide-react";
+import { Building2, CalendarDays, Check, ChevronDown, Loader2 } from "lucide-react";
 import {
   engagementsApi,
   getApiError,
@@ -20,7 +20,6 @@ import { buildEngagementCreatePayload } from "./engagementFormSubmit";
 import { getTypeConfig, getTypeHint } from "./engagementTypeConfig";
 import { computeCampNo } from "./campNo";
 import { pickCampReportCandidates } from "./campReportCandidates";
-import { formatEngagementStatusLabel } from "./engagementViewShared";
 
 const inputClass =
   "w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 bg-white";
@@ -105,7 +104,6 @@ export function EngagementCreatePage() {
   const headerConfig = useMemo(
     () => ({
       title: "New engagement",
-      subtitle: "Takes a minute. You can change all of it later.",
       backTo: "/engagements",
     }),
     [],
@@ -240,8 +238,6 @@ export function EngagementCreatePage() {
     );
   }
 
-  const typeCfg = getTypeConfig(selectedType?.code ?? null);
-
   return (
     <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-6 items-start">
       <form
@@ -256,8 +252,8 @@ export function EngagementCreatePage() {
 
         {/* 1. Type */}
         <section className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-zinc-900">1. What kind of engagement?</h2>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <h2 className="text-sm font-semibold text-zinc-900">Type</h2>
+          <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
             {types.map((t) => {
               const active = t.id === typeId;
               const hint = getTypeHint(t.code);
@@ -267,6 +263,7 @@ export function EngagementCreatePage() {
                   type="button"
                   onClick={() => setTypeId(t.id)}
                   aria-pressed={active}
+                  title={hint ?? undefined}
                   className={`text-left rounded-lg border px-3 py-2.5 transition-colors ${
                     active ? "border-zinc-900 bg-zinc-50 shadow-sm" : "border-zinc-200 hover:border-zinc-400"
                   }`}
@@ -275,7 +272,6 @@ export function EngagementCreatePage() {
                     <span className="text-sm font-medium text-zinc-900">{t.display_name}</span>
                     {active ? <Check className="w-4 h-4 text-zinc-900" /> : null}
                   </span>
-                  {hint ? <span className="block text-xs text-zinc-500 mt-0.5">{hint}</span> : null}
                 </button>
               );
             })}
@@ -284,7 +280,7 @@ export function EngagementCreatePage() {
 
         {/* 2. Organisation */}
         <section className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-zinc-900">2. Which company is it for?</h2>
+          <h2 className="text-sm font-semibold text-zinc-900">Company</h2>
           {selectedOrg ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-900 bg-zinc-50 px-3 py-2">
               <span className="inline-flex items-center gap-2 text-sm font-medium text-zinc-900">
@@ -306,7 +302,7 @@ export function EngagementCreatePage() {
               />
               <div className="max-h-56 overflow-y-auto rounded-lg border border-zinc-200 divide-y divide-zinc-100">
                 {filteredOrgs.length === 0 ? (
-                  <p className="px-3 py-3 text-sm text-zinc-500">No company matches. Add it under Organisations first.</p>
+                  <p className="px-3 py-3 text-sm text-zinc-500">No match</p>
                 ) : (
                   filteredOrgs.map((o) => (
                     <button
@@ -320,19 +316,16 @@ export function EngagementCreatePage() {
                   ))
                 )}
               </div>
-              <p className="text-xs text-zinc-500">
-                Individual (B2C) bookings are created by people themselves on the website or app.
-              </p>
             </div>
           )}
         </section>
 
         {/* 3. Dates + name */}
         <section className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-zinc-900">3. When, and what should we call it?</h2>
+          <h2 className="text-sm font-semibold text-zinc-900">Dates & name</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <FieldLabel htmlFor="create-start" required help="Engagements of the same company that start on the same day form one camp.">
+              <FieldLabel htmlFor="create-start" required>
                 Start date
               </FieldLabel>
               <input
@@ -381,7 +374,7 @@ export function EngagementCreatePage() {
               ) : null}
             </div>
             <div className="sm:col-span-2">
-              <FieldLabel htmlFor="create-name" hint="Shown to your team and in reports.">
+              <FieldLabel htmlFor="create-name">
                 Name
               </FieldLabel>
               <input
@@ -409,7 +402,7 @@ export function EngagementCreatePage() {
             </button>
             {moreOpen ? (
               <div className="mt-2 max-w-sm">
-                <FieldLabel htmlFor="create-code" optional help="A short code used in links and the console. Leave empty and we make one.">
+                <FieldLabel htmlFor="create-code" optional>
                   Engagement code
                 </FieldLabel>
                 <input
@@ -426,9 +419,7 @@ export function EngagementCreatePage() {
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-zinc-500">
-            {problems.length > 0 ? problems[0] : "Next you'll add the venue, tests and camp days."}
-          </p>
+          <span />
           <div className="flex gap-2">
             <button
               type="button"
@@ -440,6 +431,7 @@ export function EngagementCreatePage() {
             <button
               type="submit"
               disabled={saving || problems.length > 0}
+              title={problems[0]}
               className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50"
             >
               {saving ? "Creating…" : "Create and continue"}
@@ -448,83 +440,49 @@ export function EngagementCreatePage() {
         </div>
       </form>
 
-      {/* Smart side panel */}
-      <aside className="space-y-4 lg:sticky lg:top-4" aria-label="Suggestions">
-        <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 text-sm">
-          <h3 className="flex items-center gap-1.5 font-semibold text-zinc-900">
-            <Sparkles className="w-4 h-4 text-amber-500" /> Good to know
-          </h3>
-          {!orgId ? (
-            <p className="text-zinc-500 text-xs">Pick a company to see its camps and past engagements.</p>
-          ) : orgCamps == null ? (
+      {orgId ? (
+        <aside className="space-y-3 lg:sticky lg:top-4 bg-white border border-zinc-200 rounded-xl p-4 text-sm" aria-label="Suggestions">
+          {orgCamps == null ? (
             <p className="flex items-center gap-2 text-xs text-zinc-500">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking this company's camps…
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking camps…
             </p>
+          ) : campInsight?.sameDay ? (
+            <Callout tone="info" title="Joins an existing camp">
+              <EntityLink to={entityPath.camp(campInsight.sameDay.camp_no)}>{campInsight.sameDay.camp_name}</EntityLink>
+            </Callout>
+          ) : campInsight && campInsight.nearby.length > 0 ? (
+            <Callout tone="tip" title="Camp nearby">
+              <ul className="space-y-1">
+                {campInsight.nearby.slice(0, 3).map((c) => (
+                  <li key={c.camp_no}>
+                    <EntityLink to={entityPath.camp(c.camp_no)}>{c.camp_name}</EntityLink>{" "}
+                    <span className="text-zinc-500">· {c.gapDays}d apart</span>
+                  </li>
+                ))}
+              </ul>
+            </Callout>
           ) : (
-            <>
-              {campInsight?.sameDay ? (
-                <Callout tone="info" title="Joins an existing camp">
-                  {selectedOrg?.name} already has{" "}
-                  <EntityLink to={entityPath.camp(campInsight.sameDay.camp_no)}>{campInsight.sameDay.camp_name}</EntityLink>{" "}
-                  starting that day. This engagement becomes part of it
-                  {campInsight.sameDay.report_initialized ? " and shares its report." : "."}
-                </Callout>
-              ) : campInsight && campInsight.nearby.length > 0 ? (
-                <Callout tone="tip" title="A camp is close to these dates">
-                  <ul className="space-y-1">
-                    {campInsight.nearby.slice(0, 3).map((c) => (
-                      <li key={c.camp_no}>
-                        <EntityLink to={entityPath.camp(c.camp_no)}>{c.camp_name}</EntityLink> ·{" "}
-                        {formatDay(c.start_date)} ({c.gapDays} days apart)
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-1">
-                    If it is the same camp, you can add this engagement to it after creating, so they share one
-                    report.
-                  </p>
-                </Callout>
-              ) : (
-                <p className="text-xs text-zinc-500 flex items-start gap-1.5">
-                  <CalendarDays className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                  No other camps of this company within 2 months. This will be a new camp.
-                </p>
-              )}
-              {orgRecent && orgRecent.length > 0 ? (
-                <div>
-                  <p className="text-xs font-medium text-zinc-500 mb-1">Recent engagements</p>
-                  <ul className="space-y-1">
-                    {orgRecent.map((e) => (
-                      <li key={e.engagement_id} className="text-xs text-zinc-700">
-                        <EntityLink to={e.engagement_code ? entityPath.engagement(e.engagement_code) : null}>
-                          {e.engagement_name || e.engagement_code}
-                        </EntityLink>{" "}
-                        <span className="text-zinc-400">
-                          · {formatDay(e.start_date as string | null | undefined)} ·{" "}
-                          {formatEngagementStatusLabel(e.status as string | null | undefined)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </>
+            <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <CalendarDays className="w-3.5 h-3.5" /> New camp
+            </p>
           )}
-        </div>
-
-        <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-4 space-y-2 text-xs text-zinc-600">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
-            <Info className="w-4 h-4 text-zinc-500" /> What happens after you create it
-          </h3>
-          <ul className="list-disc pl-4 space-y-1">
-            <li>The standard camp crew is assigned automatically.</li>
-            <li>The recommended WhatsApp and email messages are switched on.</li>
-            {typeCfg.needsDiagnostic ? <li>You pick the lab test package and how blood is collected.</li> : null}
-            {typeCfg.needsConsultation ? <li>You choose how consultations happen (at the camp or online).</li> : null}
-            <li>A checklist on the engagement page shows what is left, like the camp report.</li>
-          </ul>
-        </div>
-      </aside>
+          {orgRecent && orgRecent.length > 0 ? (
+            <div>
+              <p className="text-xs font-medium text-zinc-500 mb-1">Recent</p>
+              <ul className="space-y-1">
+                {orgRecent.map((e) => (
+                  <li key={e.engagement_id} className="text-xs text-zinc-700 truncate">
+                    <EntityLink to={e.engagement_code ? entityPath.engagement(e.engagement_code) : null}>
+                      {e.engagement_name || e.engagement_code}
+                    </EntityLink>{" "}
+                    <span className="text-zinc-400">· {formatDay(e.start_date as string | null | undefined)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </aside>
+      ) : null}
     </div>
   );
 }

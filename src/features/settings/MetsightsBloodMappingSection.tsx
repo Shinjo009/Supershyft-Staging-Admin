@@ -51,13 +51,7 @@ export function MetsightsBloodMappingSection() {
 
   return (
     <section className="bg-white border border-zinc-200 rounded-xl p-5 space-y-6 shadow-sm">
-      <div>
-        <h2 className="text-sm font-semibold text-zinc-900">Healthians ↔ Metsights blood mapping</h2>
-        <p className="text-xs text-zinc-500 mt-1 max-w-2xl">
-          Read-only reference for how lab keys and units flow from Healthians into Metsights. Use this
-          when choosing Pro vs Basic or debugging draft/push.
-        </p>
-      </div>
+      <h2 className="text-sm font-semibold text-zinc-900">Healthians ↔ Metsights blood mapping</h2>
 
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-2">Data flow</h3>

@@ -464,12 +464,8 @@ export function DiagnosticPackages() {
 
           {mayEditDiagnostics && reorderEnabled && total > 0 ? (
             <p className="mb-3 text-xs text-zinc-500">
-              Drag rows to reorder the website catalog
-              {total > REORDER_FETCH_LIMIT
-                ? ` (first ${REORDER_FETCH_LIMIT} of ${total} products in this filter).`
-                : total !== allGroupRows.length && allGroupRows.length > 0
-                  ? ` (${allGroupRows.length} products in this filter).`
-                  : ` (${total} products).`}
+              Drag rows to reorder
+              {total > REORDER_FETCH_LIMIT ? ` (first ${REORDER_FETCH_LIMIT} of ${total})` : ""}
             </p>
           ) : null}
 
@@ -518,8 +514,7 @@ export function DiagnosticPackages() {
               <div data-testid="diag-packages-copy-confirm">
                 <p className="text-sm text-zinc-600 mb-3">
                   Create &ldquo;{pendingCopyRow.package_name} (Copy)&rdquo; as{" "}
-                  <span className="font-medium text-zinc-800">Inactive</span>? Add price and image
-                  after copying.
+                  <span className="font-medium text-zinc-800">Inactive</span>?
                 </p>
                 <fieldset className="mb-4" data-testid="diag-packages-copy-providers">
                   <legend className="block text-sm font-medium text-zinc-700 mb-2">Providers</legend>
@@ -599,10 +594,9 @@ export function DiagnosticPackages() {
             >
               <p className="text-sm text-zinc-600 mb-4">
                 Delete {defaultProviderLabelForRow(pendingDeleteRow)} for &ldquo;{pendingDeleteRow.package_name}
-                &rdquo;? This permanently removes this package&apos;s reasons, tags, samples, preparations, filter
-                links, and test assignments.
+                &rdquo;? This cannot be undone.
                 {Object.keys(pendingDeleteRow.package_group ?? {}).length > 1
-                  ? " Other labs in this product will remain; the lowest-price remaining lab becomes the new default."
+                  ? " Other labs in this product stay."
                   : ""}
               </p>
               <div className="flex flex-col-reverse sm:flex-row gap-2">

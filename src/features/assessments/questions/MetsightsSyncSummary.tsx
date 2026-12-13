@@ -14,20 +14,15 @@ export function MetsightsSyncSummary({ question, onConfigure }: MetsightsSyncSum
   return (
     <div className="space-y-4">
       <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 text-sm">
-        <div>
-          <p className="font-medium text-zinc-900">Metsights sync</p>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Configure how answers are pulled from and pushed to Metsights for questions in Metsights categories.
-          </p>
-        </div>
+        <p className="font-medium text-zinc-900">Metsights sync</p>
 
         {!hasConfig ? (
           <p className="text-zinc-500">
-            No sync configuration yet. Assign this question to a Metsights category from{" "}
+            Not configured. Add to a Metsights category in{" "}
             <Link to="/assessments/categories" className="font-medium text-zinc-700 underline hover:text-zinc-900">
-              Categories → Manage Questions
+              Categories
             </Link>
-            , then configure pull/push strategies here.
+            .
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

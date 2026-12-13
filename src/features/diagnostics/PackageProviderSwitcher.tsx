@@ -142,9 +142,8 @@ export function PackageProviderSwitcher({
   const deleteModalBody = pendingDelete ? (
     <>
       Delete {diagnosticProviderDisplayLabel(pendingDelete.diagnostic_provider)} for &ldquo;{productName}
-      &rdquo;? This permanently removes this package&apos;s reasons, tags, samples, preparations, filter links,
-      and test assignments.
-      {options.length > 1 ? " Other labs in this product will remain." : ""}
+      &rdquo;? This cannot be undone.
+      {options.length > 1 ? " Other labs in this product stay." : ""}
     </>
   ) : null;
 

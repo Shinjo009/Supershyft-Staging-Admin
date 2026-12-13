@@ -262,10 +262,6 @@ export function SupportTicketDetailPage() {
             <h2 className="text-sm font-semibold text-zinc-900">Resolution</h2>
             {ticket.status === "open" ? (
               <>
-                <p className="text-sm text-zinc-600">
-                  Optional internal notes. You and the resolve time are recorded automatically when you mark this
-                  resolved.
-                </p>
                 <textarea
                   value={resolutionNotes}
                   onChange={(event) => setResolutionNotes(event.target.value)}

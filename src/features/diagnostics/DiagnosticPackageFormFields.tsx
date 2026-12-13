@@ -194,7 +194,7 @@ export function DiagnosticPackageFormFields({
   const labFields = (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div>
-        <FieldLabel help="The lab that collects samples and does the tests. It decides which lab code is needed next.">
+        <FieldLabel help="Lab that collects samples and runs tests.">
           Lab partner
         </FieldLabel>
         <select
@@ -209,10 +209,7 @@ export function DiagnosticPackageFormFields({
         </select>
       </div>
       <div>
-        <FieldLabel
-          help="The ID of this package in the lab's own catalogue. Bookings fail without it. Ask the lab's account manager if unsure."
-          hint={form.diagnostic_provider ? undefined : "Choose the lab partner first."}
-        >
+        <FieldLabel help="Package ID in the lab's catalogue. Required for bookings.">
           {form.diagnostic_provider
             ? `${diagnosticProviderDisplayLabel(form.diagnostic_provider)} package code`
             : "Lab package code"}
@@ -346,10 +343,7 @@ export function DiagnosticPackageFormFields({
           className="bg-white border border-zinc-200 rounded-xl px-4 sm:px-5 py-4 space-y-3"
           data-testid="diag-package-form-package-type"
         >
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900">Package type</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">SuperShyft (public) or custom for a user</p>
-          </div>
+          <h2 className="text-sm font-semibold text-zinc-900">Package type</h2>
           <div className="flex flex-col sm:flex-row gap-3">
             <label className="inline-flex items-center gap-2 text-sm text-zinc-800 cursor-pointer">
               <input

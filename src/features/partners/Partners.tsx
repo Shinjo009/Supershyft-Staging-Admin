@@ -475,10 +475,6 @@ export function Partners() {
           {showExpertProfileFields ? (
             <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-3">
               <p className="text-sm font-medium text-zinc-800">Expert profile</p>
-              <p className="text-xs text-zinc-500">
-                Creates a listing on the Experts page. Fees, availability, and other details can be
-                added there later.
-              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block sm:col-span-2">
                   <span className="text-zinc-600 text-xs">Specialization *</span>
@@ -519,8 +515,7 @@ export function Partners() {
           {modalMode === "edit" && hasExpertProfile ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
               <p className="text-xs text-amber-900">
-                This partner has an expert profile on the Experts page. To change role away from
-                Expert, delete that profile first.
+                Delete the expert profile to change role.
               </p>
               {linkedExpertId != null && mayEditDirectory ? (
                 <button
@@ -533,11 +528,6 @@ export function Partners() {
                 </button>
               ) : null}
             </div>
-          ) : null}
-          {isExpertRole && modalMode === "edit" && hasExpertProfile ? (
-            <p className="text-xs text-zinc-500">
-              Additional expert details (fees, availability) are on the Experts page.
-            </p>
           ) : null}
           <p className="text-xs text-zinc-500">Provide at least one of phone or email.</p>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">

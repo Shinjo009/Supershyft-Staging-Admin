@@ -208,7 +208,7 @@ export function NotificationLogsTab() {
   ]);
 
   const handleDelete = async (row: NotificationItem) => {
-    if (!(await confirmDialog({ title: `Delete message record #${row.notification_id}?`, message: "Only the record is removed. Reminders may be sent again to this person, because the system uses these records to avoid duplicates.", tone: "danger" }))) return;
+    if (!(await confirmDialog({ title: `Delete message record #${row.notification_id}?`, message: "Reminders may be sent again to this person.", tone: "danger" }))) return;
     try {
       await notificationsApi.delete(row.notification_id);
       setSelectedIds((prev) => {
@@ -251,7 +251,7 @@ export function NotificationLogsTab() {
 
   const handleBulkDelete = async () => {
     if (selectedCount === 0) return;
-    if (!(await confirmDialog({ title: `Delete ${selectedCount} message ${selectedCount === 1 ? "record" : "records"}?`, message: "Only the records are removed. Reminders may be sent again to these people, because the system uses these records to avoid duplicates.", tone: "danger" }))) return;
+    if (!(await confirmDialog({ title: `Delete ${selectedCount} message ${selectedCount === 1 ? "record" : "records"}?`, message: "Reminders may be sent again to these people.", tone: "danger" }))) return;
     setBulkDeleting(true);
     setError(null);
     try {

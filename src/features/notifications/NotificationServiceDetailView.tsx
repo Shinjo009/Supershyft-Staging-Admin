@@ -167,9 +167,7 @@ export function NotificationServiceDetailView({ service }: { service: Notificati
                 />
               ) : (
                 <p className="text-sm text-zinc-500">
-                  {service.template_name?.trim()
-                    ? "No preview available for this template."
-                    : "No template name configured."}
+                  {service.template_name?.trim() ? "No preview available" : "No template name"}
                 </p>
               )}
             </div>
@@ -190,7 +188,7 @@ export function NotificationServiceDetailView({ service }: { service: Notificati
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-zinc-500">No template variables mapped.</p>
+                <p className="text-sm text-zinc-500">No variables mapped</p>
               )}
             </div>
           </div>
@@ -235,9 +233,7 @@ export function NotificationServiceDetailView({ service }: { service: Notificati
               </pre>
             ) : (
               <p className="text-sm text-zinc-500">
-                {emailHasHtml
-                  ? "No plain-text body stored for this service (HTML only)."
-                  : "No plain-text body configured."}
+                {emailHasHtml ? "None (HTML only)" : "No plain-text body"}
               </p>
             )}
           </div>

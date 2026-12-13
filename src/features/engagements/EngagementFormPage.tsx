@@ -208,7 +208,6 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
       const enc = encodeURIComponent(code);
       toast.success({
         title: mode === "add" || !engagement?.participant_count ? "Engagement is set up" : "Changes saved",
-        description: "See what is left to do on the Overview tab.",
         actions: [
           { label: "Assign camp crew", to: `/engagements/${enc}?tab=assistants` },
           { label: "Check messages", to: `/engagements/${enc}?tab=notifications` },
@@ -244,7 +243,6 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
         if (code) {
           toast.success({
             title: `Engagement ${code} created`,
-            description: "It is saved as you go. Next: where is it happening?",
           });
           navigate(`/engagements/${encodeURIComponent(code)}/edit?step=location`);
         } else {

@@ -187,9 +187,6 @@ export function PublicServiceabilityPage() {
           <h1 className="mt-4 text-2xl font-semibold text-zinc-900 tracking-tight">
             Home collection serviceability
           </h1>
-          <p className="mt-2 text-sm text-zinc-500">
-            Check whether we can collect blood samples at your address or pincode.
-          </p>
         </div>
 
         {!authLoading && isAuthenticated ? (
@@ -325,9 +322,6 @@ export function PublicServiceabilityPage() {
                 disabled={loading}
                 autoFocus
               />
-              <p className="mt-1 text-xs text-zinc-500">
-                Search uses Redcliffe&apos;s location index. Pick a result to check coverage.
-              </p>
             </div>
           ) : (
             <div>

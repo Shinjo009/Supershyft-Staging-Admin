@@ -360,9 +360,6 @@ export function ExpertAvailabilityPage() {
         <div className="mb-8">
           <p className="text-xs font-medium uppercase tracking-wider text-zinc-400 mb-1">Availability</p>
           <h1 className="text-2xl font-semibold text-zinc-900 tracking-tight">Set your consultation hours</h1>
-          <p className="text-sm text-zinc-500 mt-1">
-            One weekly rhythm. Adjust individual dates when life happens.
-          </p>
         </div>
 
         {error && (
@@ -594,7 +591,7 @@ export function ExpertAvailabilityPage() {
                       </button>
                     </div>
                     <p className="mt-1.5 text-xs text-zinc-500">
-                      Set hours for this date. Unavailable blocks those hours; available replaces the weekly schedule.
+                      Available replaces the weekly schedule for this date.
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3">

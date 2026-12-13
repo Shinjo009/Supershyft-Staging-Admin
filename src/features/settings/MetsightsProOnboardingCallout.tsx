@@ -10,10 +10,7 @@ export function MetsightsProOnboardingCallout({ activeStatus, parameterKeys }: P
   if (!activeStatus?.isProSelected) return null;
 
   const rows = hormonePresenceRows(parameterKeys);
-  const scopeLabel =
-    activeStatus.packageMode === "split"
-      ? "the female diagnostic package (used for women)"
-      : "this diagnostic package (also used for women in one-package mode)";
+  const scopeLabel = activeStatus.packageMode === "split" ? "Female package" : "Package";
 
   return (
     <div
@@ -34,7 +31,7 @@ export function MetsightsProOnboardingCallout({ activeStatus, parameterKeys }: P
             : "Diagnostic package supports Metsights Pro"}
       </p>
       <p className="mt-1 text-xs opacity-90">
-        Checking {scopeLabel}: {activeStatus.diagnosticPackageLabel}
+        {scopeLabel}: {activeStatus.diagnosticPackageLabel}
       </p>
       {!activeStatus.loading && activeStatus.proGatePackageId ? (
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -51,10 +48,7 @@ export function MetsightsProOnboardingCallout({ activeStatus, parameterKeys }: P
         </ul>
       ) : null}
       {activeStatus.blocked ? (
-        <p className="mt-3 text-xs">
-          Choose MetSights Essentials (or another non-Pro assessment), or switch to a diagnostic package that includes
-          LH, FSH, and total testosterone (for example a female performance panel).
-        </p>
+        <p className="mt-3 text-xs">Needs LH, FSH and total testosterone, or a non-Pro assessment.</p>
       ) : null}
     </div>
   );

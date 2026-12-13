@@ -183,12 +183,7 @@ export function HealthyHabitRulesPanel({ question }: HealthyHabitRulesPanelProps
   return (
     <div className="space-y-4">
       <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3">
-        <div>
-          <p className="text-sm font-medium text-zinc-900">Healthy habit rules</p>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            When a participant&apos;s answer matches a rule, the habit can appear in their report overview.
-          </p>
-        </div>
+        <p className="text-sm font-medium text-zinc-900">Healthy habit rules</p>
 
         {loading ? (
           <p className="text-sm text-zinc-500">Loading rules…</p>

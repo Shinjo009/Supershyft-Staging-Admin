@@ -358,7 +358,7 @@ export function HealthMetrics() {
                 placeholder="oxidative_stress"
                 autoComplete="off"
               />
-              <p className="text-xs text-zinc-500 mt-1">Use snake_case, e.g. oxidative_stress</p>
+              <p className="text-xs text-zinc-500 mt-1">Use snake_case</p>
             </div>
 
             <label className="inline-flex items-center gap-2 text-sm text-zinc-700 leading-none sm:col-span-2">

@@ -168,7 +168,7 @@ export function EngagementOverviewTab({
           ) : coverageLine ? (
             <p className="text-xs text-zinc-700 tabular-nums">{coverageLine}</p>
           ) : (
-            <p className="text-xs text-zinc-400">No participants enrolled yet.</p>
+            <p className="text-xs text-zinc-400">No participants yet.</p>
           )}
         </div>
 
@@ -444,8 +444,8 @@ export function EngagementDetailsTab({
         {scheduleSummary.bloodCabins + scheduleSummary.consultCabins === 0 ? (
           <p className="text-sm text-zinc-500">
             {engagement.blood_collection_type === "home_collection"
-              ? `Home collection — each participant picks their own slot with ${diagnosticProviderDisplayName(labPartner)}.`
-              : "No on-site dates or cabins configured."}
+              ? `Home collection (${diagnosticProviderDisplayName(labPartner)})`
+              : "Not configured."}
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

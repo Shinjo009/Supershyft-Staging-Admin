@@ -381,8 +381,7 @@ export function DiagnosticPackageFormPage({ mode }: { mode: FormPageMode }) {
           title="Test groups for new lab package"
         >
           <p className="text-sm text-zinc-600 mb-4">
-            Copy test groups from the default lab&apos;s package setup, or start with no test groups and configure them
-            later on the Tests tab.
+            Copy test groups from the default lab&apos;s package?
           </p>
           <div className="flex flex-col gap-2">
             <button

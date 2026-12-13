@@ -143,7 +143,7 @@ export function ParticipantBloodCollectionsDrawer({
     if (b.id == null) return;
     const hasLab = b.has_blood_parameters || b.diagnostic_report_url;
     const msg = hasLab
-      ? "This collection has lab data. It will be marked cancelled (not fully removed). Continue?"
+      ? "Has lab data, so it will be marked cancelled. Continue?"
       : "Remove this collection record?";
     if (!(await confirmDialog({ title: msg }))) return;
     setSaving(true);
@@ -385,7 +385,6 @@ export function ParticipantBloodCollectionsDrawer({
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 mb-2">{relationHelpText(b.relation)}</p>
                 <dl className="text-sm space-y-1 text-zinc-700">
                   <div>
                     <dt className="text-zinc-500 inline">Booking ID: </dt>

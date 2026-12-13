@@ -510,21 +510,7 @@ export function EngagementScheduleStep({
         </p>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
-          <ol className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600" aria-label="How to set up camp days">
-            <li>
-              <span className="font-semibold text-zinc-900">1.</span> Add the camp days
-            </li>
-            <li>
-              <span className="font-semibold text-zinc-900">2.</span> Add a cabin to one day{" "}
-              <span className="text-zinc-400">(a cabin = one station with its own time slots)</span>
-            </li>
-            <li>
-              <span className="font-semibold text-zinc-900">3.</span> Copy it to the other days
-            </li>
-          </ol>
-        </div>
+        <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
         <button
           type="button"
           onClick={() => setImportOpen(true)}
@@ -565,11 +551,6 @@ export function EngagementScheduleStep({
           {importBanner}
         </p>
       )}
-
-      <p className="text-xs text-zinc-500">
-        Not sure yet? You can skip this step. People can only book camp slots once days and cabins are
-        added.
-      </p>
 
       {showTabs && (
         <div className="space-y-2">
@@ -831,17 +812,13 @@ function SectionSchedulePanel({
     <div className={`space-y-3 min-w-0 ${!sectionEnabled ? "opacity-60" : ""}`}>
       {!sectionEnabled && (
         <p className="text-sm text-zinc-600 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-          Booking is paused. Days and cabins are kept, but participants cannot book until you allow
-          booking again.
+          Booking is paused.
         </p>
       )}
       {sortedDates.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center">
           <Calendar className="w-8 h-8 text-zinc-400 mx-auto mb-2" />
           <p className="text-sm font-medium text-zinc-700">No dates yet</p>
-          <p className="text-xs text-zinc-500 mt-1">
-            Add your first {sectionTitle(section).toLowerCase()} date to configure cabins.
-          </p>
           <div className="relative inline-block mt-3">
             <button
               ref={addBtnRef}
@@ -941,12 +918,12 @@ function SectionSchedulePanel({
               <h4 className="text-sm font-semibold text-zinc-900">{formatDateLabel(selectedDate)}</h4>
               {selectedDateEnabled && selectedDateHasNoCabins && (
                 <p className="text-xs text-amber-700 mt-1">
-                  This date won&apos;t be saved until you add at least one cabin.
+                  Add a cabin or this date won&apos;t be saved.
                 </p>
               )}
               {!selectedDateEnabled && (
                 <p className="text-xs text-zinc-500 mt-1">
-                  This day is closed. Its cabins are kept but hidden, so nobody can book it.
+                  Closed for booking.
                 </p>
               )}
             </div>
@@ -1384,7 +1361,7 @@ function CabinSlotView({
       )}
       {!persisted && !loading && (
         <p className="text-xs text-zinc-500 mt-3">
-          This cabin is not saved yet. Capacity changes are kept with the engagement when you save it.
+          Not saved yet. Save the engagement to keep changes.
         </p>
       )}
     </>
@@ -1556,7 +1533,7 @@ function CabinEditor({
             spellCheck={false}
           />
           <p className="text-xs text-zinc-500 mt-1">
-            Lowercase letters, numbers, and underscores only. Must be unique across all cabins.
+            Unique; lowercase, numbers, underscores.
           </p>
         </div>
         <div>
@@ -1587,9 +1564,6 @@ function CabinEditor({
             onChange={(e) => onChange({ ...cabin, slot_duration: Number(e.target.value) })}
             className={inputClass}
           />
-          <p className="text-xs text-zinc-500 mt-1">
-            Per-cabin slot length. Engagement-level duration is a separate default.
-          </p>
         </div>
         <div>
           <label className="block text-sm font-medium text-zinc-700 mb-1">Capacity per slot</label>

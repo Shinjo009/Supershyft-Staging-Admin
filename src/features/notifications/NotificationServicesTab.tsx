@@ -83,7 +83,7 @@ export function NotificationServicesTab() {
     if (deletingId != null) return;
     if (
       !await confirmDialog(
-        `Delete service "${row.display_name}" (${row.service_key})? If it has already sent messages it is deactivated instead, so its send history is kept.`
+        `Delete "${row.display_name}"? If it has sent messages, it is deactivated instead.`
       )
     ) {
       return;
@@ -95,7 +95,7 @@ export function NotificationServicesTab() {
       await fetchList();
       if (res.data.data.deactivated) {
         window.alert(
-          `"${row.display_name}" has sent messages before, so it was deactivated instead of deleted. Its send history is kept.`
+          `"${row.display_name}" was deactivated (it has send history).`
         );
       }
     } catch (err) {
@@ -208,7 +208,7 @@ export function NotificationServicesTab() {
           <div className="py-12 px-6 text-center text-sm text-zinc-500">
             {data.length === 0
               ? "No notification services configured yet."
-              : "No services match your search or filters."}
+              : "No services match"}
           </div>
         ) : (
           <DataTable

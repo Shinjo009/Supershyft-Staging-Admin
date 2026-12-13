@@ -488,10 +488,7 @@ export function EngagementChecklistModal({
           </section>
 
           <section className="border-t border-zinc-200 pt-5">
-            <h3 className="text-sm font-semibold text-zinc-900">Add a checklist</h3>
-            <p className="text-xs text-zinc-500 mt-1 mb-4">
-              Pick an active template. Internal templates create tasks automatically; user-facing templates show static instructions.
-            </p>
+            <h3 className="text-sm font-semibold text-zinc-900 mb-4">Add a checklist</h3>
             {applyError && (
               <div className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
                 {applyError}
@@ -587,7 +584,6 @@ export function EngagementChecklistModal({
                 }
                 className="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900"
               />
-              <p className="text-xs text-zinc-500 mt-1">Clear the field and save to remove the due date.</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1" htmlFor="task-edit-notes">
@@ -1650,17 +1646,16 @@ export function Engagements({
       </div>
       {debouncedSearch ? (
         <p className="-mt-2 mb-3 text-xs text-zinc-500">
-          Searching engagements of every status for “{debouncedSearch}”.
+          Searching all statuses.
         </p>
       ) : statusFilters.length > 0 && statusFilters.length < STATUS_OPTIONS.length ? (
         <p className="-mt-2 mb-3 text-xs text-zinc-500">
-          Showing only {statusFilters.map((s) => formatEngagementStatusLabel(s).toLowerCase()).join(" and ")} engagements.{" "}
           <button
             type="button"
             onClick={() => setStatusFilters([])}
             className="font-medium text-zinc-800 underline underline-offset-2 hover:text-zinc-950"
           >
-            Show all, including drafts and past ones
+            Show all statuses
           </button>
         </p>
       ) : null}
@@ -1727,13 +1722,10 @@ export function Engagements({
           maxWidthClassName="max-w-md"
         >
           <p className="text-zinc-600 text-sm mb-4">
-            Update status for &quot;
-            {statusChangeTarget.engagement_name || statusChangeTarget.engagement_code}
-            &quot;. Current status:{" "}
+            Current:{" "}
             <span className="font-medium text-zinc-800">
               {formatEngagementStatusLabel(statusChangeTarget.status)}
             </span>
-            .
           </p>
           <label className="block text-sm font-medium text-zinc-700 mb-1.5" htmlFor="engagement-status-select">
             New status
@@ -1791,9 +1783,7 @@ export function Engagements({
             Permanently delete engagement &quot;{deleteConfirm.engagement_name || deleteConfirm.engagement_code}&quot;?
           </p>
           <p className="text-zinc-500 text-xs mb-4">
-            This removes the engagement and all data scoped to it: participants, assessment instances,
-            questionnaire responses, reports, checklists, and camp crew assignments. User accounts
-            are not deleted.
+            Removes all its participants, responses and reports. User accounts are kept.
           </p>
           {deleteDialogError && <p className="text-sm text-red-600 mb-4">{deleteDialogError}</p>}
           <div className="flex flex-col-reverse sm:flex-row gap-3">

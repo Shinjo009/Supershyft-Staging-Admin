@@ -27,7 +27,7 @@ export function CampConsultationDirectRequestConfirmDialog({
         <div className="space-y-4">
           <p className="text-sm text-zinc-600">
             Mark <span className="font-medium text-zinc-900">{participantName}</span> as having
-            requested a consultation? Health data consent will not be recorded and no OTP will be sent.
+            requested a consultation? No consent or OTP is recorded.
           </p>
           {error ? (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">

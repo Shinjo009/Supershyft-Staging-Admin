@@ -654,9 +654,6 @@ export function DiagnosticTests() {
                 autoComplete="off"
                 data-testid="diag-parameters-field-key"
               />
-              <p className="text-xs text-zinc-500 mt-1">
-                Optional blood-report JSON key (e.g. haemoglobin or bun/creatinine_ratio).
-              </p>
             </div>
 
             <div>

@@ -310,7 +310,7 @@ export function EngagementNotificationSetupPanel({
     const ok = await confirmDialog({
       title: "Apply the recommended messages?",
       message:
-        "Turns on the standard messages for this kind of engagement. Messages you removed earlier will be added back. Messages you added yourself are kept.",
+        "Restores standard messages. Messages you added are kept.",
       confirmLabel: "Apply recommended",
     });
     if (!ok) return;
@@ -386,7 +386,7 @@ export function EngagementNotificationSetupPanel({
   }
 
   if (!profileParams?.engagement_kind && !resolvedEngagementId) {
-    return <p className="text-sm text-zinc-500">Select an engagement type in Type & basics first.</p>;
+    return <p className="text-sm text-zinc-500">Select an engagement type first.</p>;
   }
 
   if (!setup) {
@@ -432,14 +432,10 @@ export function EngagementNotificationSetupPanel({
             ) : null
           }
         >
-          Participants will not get reminders, booking updates or reports by WhatsApp or email until you turn
-          messages on. The list below shows what we recommend.
+          Participants get no reminders or updates until turned on.
         </Callout>
       ) : !isLive ? (
-        <Callout tone="info">
-          Messages marked “Will be on” are switched on automatically when this engagement is saved. You can
-          change them afterwards.
-        </Callout>
+        <p className="text-xs text-zinc-500">“Will be on” messages turn on when saved.</p>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-zinc-600">
@@ -458,12 +454,7 @@ export function EngagementNotificationSetupPanel({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-zinc-500">
-          {readOnly
-            ? "Click a message to see who gets it and what it says."
-            : "Click a message to see or change who gets it and what it says."}
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {events.length > 6 ? (
           <div className="inline-flex rounded-lg border border-zinc-200 p-0.5 text-xs" role="group" aria-label="Show messages">
             {(["all", "on", "off"] as const).map((f) => (
@@ -485,8 +476,7 @@ export function EngagementNotificationSetupPanel({
 
       {events.length === 0 ? (
         <p className="text-sm text-zinc-500">
-          No notification events apply to this engagement profile.
-          {editable ? " You can add another message below." : ""}
+          No messages for this engagement.
         </p>
       ) : (
         <div className="space-y-4" data-testid="engagement-notifications-events-list">

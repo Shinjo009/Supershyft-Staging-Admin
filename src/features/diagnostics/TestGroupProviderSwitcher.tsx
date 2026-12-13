@@ -134,8 +134,8 @@ export function TestGroupProviderSwitcher({
   const deleteModalBody = pendingDelete ? (
     <>
       Delete {diagnosticProviderDisplayLabel(pendingDelete.diagnostic_provider)} variant for &ldquo;{profileName}
-      &rdquo;? This removes this lab&apos;s test list and filter links for this variant.
-      {options.length > 1 ? " Other variants in this profile will remain." : ""}
+      &rdquo;?
+      {options.length > 1 ? " Other variants stay." : ""}
     </>
   ) : null;
 
