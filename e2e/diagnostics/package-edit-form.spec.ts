@@ -61,8 +61,8 @@ test.describe("Diagnostic package Edit form UI/UX", () => {
 
     const packageFor = basic.locator("select").filter({ has: page.locator('option[value="public"]') });
     await expect(packageFor).toBeVisible();
-    await expect(packageFor.locator('option[value="public"]')).toHaveText("B2C");
-    await expect(packageFor.locator('option[value="camp"]')).toHaveText("B2B");
-    await expect(packageFor.locator('option[value="both"]')).toHaveText("both");
+    await expect(packageFor.locator('option[value="public"]')).toHaveText(/B2C/);
+    await expect(packageFor.locator('option[value="camp"]')).toHaveText(/B2B/);
+    await expect(packageFor.locator('option[value="both"]')).toHaveText(/both/i);
   });
 });

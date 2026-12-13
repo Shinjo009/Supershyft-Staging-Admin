@@ -463,6 +463,7 @@ test.describe("Engagement notifications setup UI", () => {
     await expect(page.getByTestId("engagement-notification-trigger-row")).toHaveCount(1);
 
     await page.getByTestId("engagement-notification-delete-row").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Stop sending" }).click();
 
     await expect(page.getByText(/No notifications configured for this event/i)).toBeVisible();
     await expect(page.getByTestId("engagement-notification-trigger-row")).toHaveCount(0);

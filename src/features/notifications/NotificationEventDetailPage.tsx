@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Loader2, Plus, Pencil } from "lucide-react";
 import {
@@ -146,7 +147,7 @@ export function NotificationEventDetailPage() {
 
   const handleDelete = async (row: NotificationBindingItem) => {
     if (
-      !window.confirm(
+      !await confirmDialog(
         `Delete this ${channelLabel(row.delivery_channel)} binding for ${formatBindingRecipientLabel(row)}?`
       )
     )
@@ -243,7 +244,7 @@ export function NotificationEventDetailPage() {
           <p className="mt-3 text-sm text-zinc-500">
             Check the code from{" "}
             <Link to="/notifications/notifications" className="text-zinc-900 underline">
-              Event Rules
+              Automatic rules
             </Link>{" "}
             or pick an event when adding a binding.
           </p>

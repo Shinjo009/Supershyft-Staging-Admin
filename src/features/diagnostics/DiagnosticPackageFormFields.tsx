@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
+import { FieldLabel } from "../../shared/ui/feedback";
 import {
   ChevronDown,
   FileText,
@@ -145,8 +146,8 @@ export function DiagnosticPackageFormFields({
           className="w-full border border-zinc-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-zinc-900"
         >
           <option value="">Select</option>
-          <option value="home_collection">home_collection</option>
-          <option value="centre_visit">centre_visit</option>
+          <option value="home_collection">Home collection</option>
+          <option value="centre_visit">Visit a lab centre</option>
         </select>
       </div>
       <div>
@@ -157,9 +158,9 @@ export function DiagnosticPackageFormFields({
           className="w-full border border-zinc-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-zinc-900"
         >
           <option value="">Select</option>
-          <option value="male">male</option>
-          <option value="female">female</option>
-          <option value="both">both</option>
+          <option value="male">Men only</option>
+          <option value="female">Women only</option>
+          <option value="both">Everyone</option>
         </select>
       </div>
       <div>
@@ -171,13 +172,13 @@ export function DiagnosticPackageFormFields({
           }
           className="w-full border border-zinc-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-zinc-900"
         >
-          <option value="public">B2C</option>
-          <option value="camp">B2B</option>
-          <option value="both">both</option>
+          <option value="public">Individuals (website/app, B2C)</option>
+          <option value="camp">Company camps (B2B)</option>
+          <option value="both">Both</option>
         </select>
       </div>
       <div>
-        <label className="block text-sm font-medium text-zinc-700 mb-1">Report duration hours</label>
+        <label className="block text-sm font-medium text-zinc-700 mb-1">Report ready in (hours)</label>
         <input
           type="number"
           value={form.report_duration_hours ?? ""}
@@ -193,7 +194,9 @@ export function DiagnosticPackageFormFields({
   const labFields = (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div>
-        <label className="block text-sm font-medium text-zinc-700 mb-1">Provider</label>
+        <FieldLabel help="The lab that collects samples and does the tests. It decides which lab code is needed next.">
+          Lab partner
+        </FieldLabel>
         <select
           value={form.diagnostic_provider ?? ""}
           onChange={(e) => setForm((prev) => ({ ...prev, diagnostic_provider: e.target.value }))}
@@ -206,9 +209,14 @@ export function DiagnosticPackageFormFields({
         </select>
       </div>
       <div>
-        <label className="block text-sm font-medium text-zinc-700 mb-1">
-          {diagnosticProviderDisplayLabel(form.diagnostic_provider)} package code
-        </label>
+        <FieldLabel
+          help="The ID of this package in the lab's own catalogue. Bookings fail without it. Ask the lab's account manager if unsure."
+          hint={form.diagnostic_provider ? undefined : "Choose the lab partner first."}
+        >
+          {form.diagnostic_provider
+            ? `${diagnosticProviderDisplayLabel(form.diagnostic_provider)} package code`
+            : "Lab package code"}
+        </FieldLabel>
         <input
           type="text"
           value={form.external_package_code ?? ""}
@@ -218,8 +226,11 @@ export function DiagnosticPackageFormFields({
               external_package_code: e.target.value.trim() ? e.target.value.trim() : null,
             }))
           }
+          disabled={!form.diagnostic_provider}
           placeholder={
-            isOrangeHealthProvider(form.diagnostic_provider)
+            !form.diagnostic_provider
+              ? "Choose the lab partner first"
+              : isOrangeHealthProvider(form.diagnostic_provider)
               ? `${diagnosticProviderDisplayLabel(form.diagnostic_provider)} package_id`
               : `${diagnosticProviderDisplayLabel(form.diagnostic_provider)} numeric package id`
           }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Loader2, Plus, Search, Trash2, UserCog, X } from "lucide-react";
 import {
   employeesApi,
@@ -325,6 +326,14 @@ export function EngagementOnboardingAssistantsPanel({
   const activeTabLabel = ROLE_TABS.find((t) => t.key === activeRoleTab)?.label ?? "tab";
 
   const handleRemoveAssistant = async (a: OnboardingAssistant) => {
+    const who = a.name || [a.first_name, a.last_name].filter(Boolean).join(" ") || a.phone || "this person";
+    const ok = await confirmDialog({
+      title: `Remove ${who} from the camp crew?`,
+      message: "They will no longer see this engagement in their app or console. You can add them again later.",
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (!ok) return;
     const key = assistantRowKey(a);
     setRemovingAssistantKey(key);
     setAssistantsError(null);

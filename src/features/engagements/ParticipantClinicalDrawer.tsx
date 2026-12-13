@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { ChevronDown, ChevronRight, Loader2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -92,7 +93,7 @@ export function ParticipantClinicalDrawer({
     label: string
   ) => {
     if (!participant || !canClearClinicalData) return;
-    const ok = window.confirm(
+    const ok = await confirmDialog(
       `Delete ${label} for this participant? This cannot be undone from the admin UI.`
     );
     if (!ok) return;
@@ -114,7 +115,7 @@ export function ParticipantClinicalDrawer({
 
   const handleReloadBloodFromDiagnostic = async () => {
     if (!participant || !canClearClinicalData) return;
-    const ok = window.confirm(
+    const ok = await confirmDialog(
       "Re-fetch blood data from the diagnostic provider, normalize it, and update this participant's stored blood report? Existing blood parameters and raw data will be overwritten."
     );
     if (!ok) return;
@@ -142,7 +143,7 @@ export function ParticipantClinicalDrawer({
 
   const handleRegenerateBioAi = async () => {
     if (!participant || !canClearClinicalData) return;
-    const ok = window.confirm(
+    const ok = await confirmDialog(
       "Regenerate the Bio AI PDF at the same link using this camp's latest MetSights data? The public URL will not change."
     );
     if (!ok) return;

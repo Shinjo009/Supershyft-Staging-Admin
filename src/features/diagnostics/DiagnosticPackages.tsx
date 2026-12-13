@@ -21,7 +21,8 @@ import { diagnosticProviderDisplayLabel } from "./providerParameterKeys";
 
 const LIST_LIMIT = 10;
 const SEARCH_DEBOUNCE_MS = 300;
-const PROVIDER_FILTER_OPTIONS = ["healthians", "Healthians", "orange_health", "redcliffe"];
+/** The API matches provider case-insensitively, so one "healthians" option covers both casings. */
+const PROVIDER_FILTER_OPTIONS = ["healthians", "orange_health", "redcliffe"];
 const GENDER_FILTER_OPTIONS = ["male", "female", "both"];
 const REORDER_FETCH_LIMIT = 100;
 /** Providers offered when duplicating a package (matches create-form options). */
@@ -609,7 +610,7 @@ export function DiagnosticPackages() {
                   type="button"
                   disabled={deleting}
                   onClick={() => void confirmDeletePackage()}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 text-sm font-medium disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 text-sm font-medium disabled:opacity-50"
                 >
                   {deleting ? (
                     <>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Loader2 } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import {
@@ -316,6 +317,15 @@ export function EngagementNotificationModal({
         return;
       }
     }
+
+    const ok = await confirmDialog({
+      title: `Send “${svc.display_name || svc.service_key}” to ${pendingUserIds.length} ${
+        pendingUserIds.length === 1 ? "person" : "people"
+      }?`,
+      message: `This goes out right away by ${String(svc.channel ?? "message").toLowerCase()} and cannot be recalled.`,
+      confirmLabel: `Send to ${pendingUserIds.length}`,
+    });
+    if (!ok) return;
 
     setSubmitting(true);
     setError(null);

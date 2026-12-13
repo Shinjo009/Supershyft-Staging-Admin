@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { usePermissions } from "../../contexts/PermissionContext";
+import { getTypeConfig } from "./engagementTypeConfig";
+import { diagnosticProviderDisplayName, providerFromPackageId } from "./engagementProviderRules";
 import {
   Check,
   ChevronRight,
@@ -206,6 +210,13 @@ export function EngagementDetailsTab({
 }: DetailsProps) {
   const b2b = isB2BEngagement(engagement.organization_id);
   const rd = (engagement as Engagement & { readiness?: ChecklistReadiness | null }).readiness;
+  const labPartner = providerFromPackageId(
+    engagement.diagnostic_package_id ??
+      engagement.diagnostic_package_id_female ??
+      engagement.diagnostic_package_id_male,
+    new Map(diagnosticPackages.map((p) => [p.diagnostic_package_id, p])),
+  );
+  const isCamp = engagement.blood_collection_type === "camp_collection";
 
   const assessmentName =
     assessmentPackages.find((p) => p.package_id === engagement.assessment_package_id)
@@ -360,11 +371,20 @@ export function EngagementDetailsTab({
               {formatConsultationModeLabel(engagement.consultation_mode)}
             </Field>
           ) : null}
-          {engagement.external_camp_id != null ? (
-            <Field label="Healthians Camp ID">{String(engagement.external_camp_id)}</Field>
+          {labPartner !== "other" ? (
+            <Field label="Lab partner">{diagnosticProviderDisplayName(labPartner)}</Field>
           ) : null}
-          {engagement.healthians_zone_id ? (
-            <Field label="Healthians Zone ID">{engagement.healthians_zone_id}</Field>
+          {isCamp && labPartner === "healthians" ? (
+            <Field label="Healthians camp ID">
+              {engagement.external_camp_id != null ? (
+                String(engagement.external_camp_id)
+              ) : (
+                <span className="text-amber-700">Not added — needed before camp day</span>
+              )}
+            </Field>
+          ) : null}
+          {isCamp && labPartner === "healthians" && engagement.healthians_zone_id ? (
+            <Field label="Healthians service area">{engagement.healthians_zone_id}</Field>
           ) : null}
           <Field label="Slot duration">
             {engagement.slot_duration != null ? `${engagement.slot_duration} min` : "—"}
@@ -405,7 +425,7 @@ export function EngagementDetailsTab({
         {scheduleSummary.bloodCabins + scheduleSummary.consultCabins === 0 ? (
           <p className="text-sm text-zinc-500">
             {engagement.blood_collection_type === "home_collection"
-              ? "Home collection — slots are chosen per participant via Healthians."
+              ? `Home collection — each participant picks their own slot with ${diagnosticProviderDisplayName(labPartner)}.`
               : "No on-site dates or cabins configured."}
           </p>
         ) : (
@@ -432,10 +452,20 @@ export function EngagementDetailsTab({
 export function EngagementNotificationsTab({
   engagement,
   notificationServices,
+  diagnosticPackages = [],
 }: Pick<SharedProps, "engagement"> & {
   notificationServices?: NotificationServiceItem[];
+  diagnosticPackages?: DiagnosticPackageBootstrapOption[];
 }) {
   const [engagementTypes, setEngagementTypes] = useState<EngagementTypeItem[]>([]);
+  const { canEdit } = usePermissions();
+  const mayEdit = canEdit("notifications");
+  const labPartner = providerFromPackageId(
+    engagement.diagnostic_package_id ??
+      engagement.diagnostic_package_id_female ??
+      engagement.diagnostic_package_id_male,
+    new Map(diagnosticPackages.map((p) => [p.diagnostic_package_id, p])),
+  );
 
   useEffect(() => {
     engagementTypesApi
@@ -476,8 +506,22 @@ export function EngagementNotificationsTab({
         profileParams={profileParams}
         returnTo={returnTo}
         notificationServices={notificationServices}
+        diagnosticProvider={labPartner === "other" ? undefined : labPartner}
+        needsBlood={getTypeConfig(engagementKind).needsBloodCollection}
+        needsConsultation={getTypeConfig(engagementKind).needsConsultation}
         readOnly
       />
+      {mayEdit && engagement.engagement_code ? (
+        <div className="mt-4 flex justify-end border-t border-zinc-100 pt-4">
+          <Link
+            to={`/engagements/${encodeURIComponent(engagement.engagement_code)}/edit?step=notifications`}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+            data-testid="engagement-notifications-change"
+          >
+            Change messages
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

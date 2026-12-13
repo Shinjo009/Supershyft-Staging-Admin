@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
 import { PermissionGate, usePermissions } from "../../contexts/PermissionContext";
@@ -132,7 +133,7 @@ function ExpertTypesTab() {
   };
 
   const handleDelete = async (item: ExpertTypeItem) => {
-    if (!confirm(`Delete expert type "${item.type}"?`)) return;
+    if (!(await confirmDialog({ title: `Delete expert type "${item.type}"?`, tone: "danger" }))) return;
     setError(null);
     try {
       await expertTypesApi.delete(item.id);
@@ -496,7 +497,7 @@ function ExpertsListTab({
 
   const handleDeleteExpert = async (row: ExpertListItem) => {
     if (
-      !window.confirm(
+      !await confirmDialog(
         `Delete expert profile for ${row.name?.trim() || row.specialization}? This cannot be undone.`
       )
     ) {

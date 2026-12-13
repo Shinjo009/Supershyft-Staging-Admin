@@ -29,7 +29,7 @@ test.describe("Notification binding edit (uniform UX)", () => {
     await page.getByRole("button", { name: "Actions" }).first().click();
     await page.getByRole("button", { name: "Edit content" }).click();
     await expect(page).toHaveURL(/\/notifications\/notifications\/\d+\/edit\?step=3/);
-    await expect(page.getByRole("button", { name: "Reuse existing" })).toHaveClass(selectableCardBorder);
+    await expect(page.getByRole("button", { name: "Use an existing template" })).toHaveClass(selectableCardBorder);
     const linkedService = page
       .locator("button")
       .filter({ hasText: /booking-alert-whatsapp|welcome-email|welcome-whatsapp/ })

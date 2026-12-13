@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Loader2, Trash2 } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import { getApiError, usersApi, type DuplicateUserGroupApi, type UserListItem } from "../../lib/api";
@@ -45,7 +46,7 @@ export function DuplicatedUsersModal({ open, onClose }: DuplicatedUsersModalProp
     const name = displayName(user);
     const label = name !== "—" ? name : user.phone ?? `user #${user.user_id}`;
     if (
-      !window.confirm(
+      !await confirmDialog(
         `Permanently delete ${label} (${user.phone ?? "no phone"})? This cannot be undone.`
       )
     ) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -386,7 +387,7 @@ export function ExpertConsultationManagePage() {
 
   const handleDone = async () => {
     if (!canMarkDone) return;
-    if (!window.confirm("Mark this consultation as done?")) return;
+    if (!(await confirmDialog({ title: "Mark this consultation as done?" }))) return;
     setDoing(true);
     try {
       const saved = await saveConsultationNotes();

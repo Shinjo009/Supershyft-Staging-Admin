@@ -49,9 +49,10 @@ describe("engagementProviderRules", () => {
     expect(vis.showSlotDuration).toBe(false);
   });
 
-  it("shows zone status for Healthians home collection", () => {
+  it("keeps but does not show the zone for Healthians home collection", () => {
     const vis = getOfferingsFieldVisibility(true, "home_collection", "healthians");
-    expect(vis.showHealthiansZoneStatus).toBe(true);
+    expect(vis.showHealthiansZoneStatus).toBe(false);
+    expect(vis.keepHealthiansZoneId).toBe(true);
     expect(vis.showSlotDuration).toBe(false);
   });
 

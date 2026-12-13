@@ -6,7 +6,6 @@ import {
   Monitor,
   Pencil,
   ScrollText,
-  Users,
 } from "lucide-react";
 import {
   HeaderActionButton,
@@ -27,6 +26,13 @@ import {
 import { buildIntegrationLogsPath } from "../integration-logs/integrationSyncLogsUtils";
 import { formatEngagementStatusLabel } from "./engagementViewShared";
 import { CampJourneyTab } from "./CampJourneyTab";
+import { EngagementSetupChecklist } from "./EngagementSetupChecklist";
+import { EngagementChecklistModal } from "./Engagements";
+import {
+  normalizeDiagnosticProvider,
+  providerFromPackageId,
+} from "./engagementProviderRules";
+import { Tooltip } from "../../shared/ui/feedback";
 import { isCampJourneyEngagement } from "./campJourneyUtils";
 import {
   engagementChecklistsApi,
@@ -43,13 +49,13 @@ import {
 } from "../../lib/api";
 
 const DETAIL_TABS = [
-  { key: "overview", label: "Overview" },
-  { key: "camp_journey", label: "Camp Journey" },
-  { key: "participants", label: "Participants" },
-  { key: "feedback", label: "Feedback" },
-  { key: "notifications", label: "Notifications" },
-  { key: "operations", label: "Operations" },
-  { key: "assistants", label: "Camp Crew" },
+  { key: "overview", label: "Overview", hint: "Key details, progress and what is left to set up." },
+  { key: "camp_journey", label: "Camp Journey", hint: "How far participants have got, step by step, on camp days." },
+  { key: "participants", label: "Participants", hint: "Everyone in this engagement: bookings, reports and questionnaires." },
+  { key: "feedback", label: "Feedback", hint: "Ratings and comments participants gave after the camp." },
+  { key: "notifications", label: "Messages", hint: "Automatic WhatsApp and email messages for this engagement." },
+  { key: "operations", label: "Data & reports", hint: "Add participants by CSV, assessments, and bulk report tools." },
+  { key: "assistants", label: "Camp Crew", hint: "Phlebotomists, experts and staff working at this camp." },
 ] as const;
 
 type DetailTab = (typeof DETAIL_TABS)[number]["key"];
@@ -82,6 +88,7 @@ export function EngagementDetailPage() {
   const [notificationServices, setNotificationServices] = useState<NotificationServiceItem[]>([]);
 
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [checklistOpen, setChecklistOpen] = useState(false);
 
   const activeTab = (searchParams.get("tab") as DetailTab | "progress" | null) ?? null;
 
@@ -209,9 +216,19 @@ export function EngagementDetailPage() {
 
   usePageHeader(headerConfig);
 
+  const engagementProvider = useMemo(() => {
+    if (!engagement) return "other" as const;
+    const byId = new Map(diagnosticPackages.map((p) => [p.diagnostic_package_id, p]));
+    const id =
+      engagement.diagnostic_package_id ??
+      engagement.diagnostic_package_id_female ??
+      engagement.diagnostic_package_id_male;
+    return providerFromPackageId(id, byId);
+  }, [engagement, diagnosticPackages]);
+
   const syncLogsTo = engagement
     ? buildIntegrationLogsPath({
-        provider: "healthians",
+        provider: engagementProvider === "other" ? "" : normalizeDiagnosticProvider(engagementProvider),
         engagement: String(engagement.engagement_id),
         time: "all",
       })
@@ -248,9 +265,8 @@ export function EngagementDetailPage() {
             />
           </PermissionGate>
           <HeaderActionButton
-            label="Console"
+            label="Open console"
             icon={Monitor}
-            iconOnly
             onClick={() =>
               window.open(
                 `/engagements/console?engagement=${engagement.engagement_id}`,
@@ -260,16 +276,10 @@ export function EngagementDetailPage() {
             }
             variant="secondary"
           />
-          <HeaderActionButton
-            label="Participants"
-            icon={Users}
-            onClick={() => setTab("participants")}
-            variant="secondary"
-          />
           {syncLogsTo ? (
             <PermissionGate category="system_monitoring">
               <HeaderActionButton
-                label="Sync logs"
+                label="Lab sync logs"
                 icon={ScrollText}
                 iconOnly
                 onClick={() => navigate(syncLogsTo)}
@@ -283,6 +293,7 @@ export function EngagementDetailPage() {
       <div className="flex-1 overflow-y-auto min-w-0">
         <div className="flex gap-1 mb-5 border-b border-zinc-200 overflow-x-auto [&::-webkit-scrollbar]:hidden">
           {visibleTabs.map((tab) => (
+            <Tooltip key={tab.key} content={tab.hint} placement="bottom" delay={500}>
             <button
               key={tab.key}
               type="button"
@@ -297,8 +308,12 @@ export function EngagementDetailPage() {
             >
               {tab.label}
             </button>
+            </Tooltip>
           ))}
         </div>
+        <p className="-mt-3 mb-4 text-xs text-zinc-500">
+          {visibleTabs.find((t) => t.key === resolvedTab)?.hint}
+        </p>
         {error ? (
           <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
             {error}
@@ -313,6 +328,13 @@ export function EngagementDetailPage() {
           <>
             {resolvedTab === "overview" ? (
               <div className="space-y-4">
+                <EngagementSetupChecklist
+                  engagement={engagement}
+                  engagementTypes={engagementTypes}
+                  diagnosticPackages={diagnosticPackages}
+                  onOpenTab={setTab}
+                  onManageChecklists={mayEditChecklists ? () => setChecklistOpen(true) : undefined}
+                />
                 <EngagementOverviewTab
                   engagement={engagement}
                   orgName={getOrgName(engagement.organization_id)}
@@ -320,17 +342,7 @@ export function EngagementDetailPage() {
                   diagnosticPackages={diagnosticPackages}
                   notificationServiceLabel={notificationServiceLabel}
                   typeLabel={typeLabel}
-                  onManageChecklists={
-                    mayEditChecklists
-                      ? () =>
-                          navigate("/engagements", {
-                            state: {
-                              openChecklistEngagementId: engagement.engagement_id,
-                              returnToEngagementCode: engagement.engagement_code ?? engagementCode,
-                            },
-                          })
-                      : undefined
-                  }
+                  onManageChecklists={mayEditChecklists ? () => setChecklistOpen(true) : undefined}
                 />
               </div>
             ) : null}
@@ -356,6 +368,7 @@ export function EngagementDetailPage() {
               <EngagementNotificationsTab
                 engagement={engagement}
                 notificationServices={notificationServices}
+                diagnosticPackages={diagnosticPackages}
               />
             ) : null}
 
@@ -390,6 +403,15 @@ export function EngagementDetailPage() {
             open={notifyOpen}
             onClose={() => setNotifyOpen(false)}
             engagement={engagement}
+          />
+          <EngagementChecklistModal
+            open={checklistOpen}
+            onClose={() => {
+              setChecklistOpen(false);
+              void loadEngagement();
+            }}
+            engagement={engagement}
+            onChanged={() => undefined}
           />
         </>
       ) : null}

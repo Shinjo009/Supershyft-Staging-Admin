@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Callout, confirmDialog, toast } from "../../shared/ui/feedback";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight, Loader2 } from "lucide-react";
 
@@ -242,7 +243,15 @@ export function EngagementNotificationSetupPanel({
       return;
     }
     const label = row.notificationLabel;
-    if (!window.confirm(`Remove "${label}" for ${row.recipientLabel} on this engagement?`)) return;
+    if (
+      !(await confirmDialog({
+        title: `Stop sending “${label}”?`,
+        message: `${row.recipientLabel} will no longer get this message for this engagement.`,
+        confirmLabel: "Stop sending",
+        tone: "danger",
+      }))
+    )
+      return;
     try {
       if (row.servicesOnBinding <= 1) {
         await engagementNotificationsApi.deleteBinding(resolvedEngagementId, row.bindingId);
@@ -298,8 +307,16 @@ export function EngagementNotificationSetupPanel({
 
   const handleUseRecommendedSettings = async () => {
     if (!resolvedEngagementId || readOnly) return;
+    const ok = await confirmDialog({
+      title: "Apply the recommended messages?",
+      message:
+        "Turns on the standard messages for this kind of engagement. Messages you removed earlier will be added back. Messages you added yourself are kept.",
+      confirmLabel: "Apply recommended",
+    });
+    if (!ok) return;
     await ensureEngagementCopies();
     await load();
+    toast.success("Recommended messages applied");
   };
 
   const plainHeader = useMemo(
@@ -316,21 +333,40 @@ export function EngagementNotificationSetupPanel({
     [autoBooking, diagnosticProvider, needsBlood, needsConsultation, paymentType, profileParams]
   );
 
+  // A saved engagement sends only its own messages (strict mode is the platform default).
+  // So "platform default" rows on a saved engagement are a recommendation, not something that is sent.
+  const isLive = Boolean(resolvedEngagementId);
+  const customized = setup ? engagementHasCustomNotificationSlots(setup.events) : false;
+
   const eventRowMeta = useMemo(() => {
-    if (!setup) return new Map<string, { summary: string; chip: string }>();
-    const customized = engagementHasCustomNotificationSlots(setup.events);
-    const map = new Map<string, { summary: string; chip: string }>();
+    type Meta = { summary: string; chip: string; tone: "on" | "off" | "pending" };
+    if (!setup) return new Map<string, Meta>();
+    const map = new Map<string, Meta>();
     for (const event of setup.events) {
       const rows = flattenEngagementEventNotifications(event, servicesByKey, {
         engagementCustomized: customized,
       });
-      map.set(event.event_code, {
-        summary: formatPlainEngagementEventChannelSummary(rows),
-        chip: chipLabelForEngagementEvent(rows),
-      });
+      const raw = chipLabelForEngagementEvent(rows);
+      let chip = raw;
+      let tone: Meta["tone"] = "off";
+      if (raw === "Not sending") {
+        chip = "Off";
+      } else if (raw === "Using platform default") {
+        chip = isLive ? "Recommended · not on" : "Will be on";
+        tone = isLive ? "pending" : "on";
+      } else {
+        chip = "On";
+        tone = "on";
+      }
+      map.set(event.event_code, { summary: formatPlainEngagementEventChannelSummary(rows), chip, tone });
     }
     return map;
-  }, [setup, servicesByKey]);
+  }, [setup, servicesByKey, customized, isLive]);
+
+  const onCount = useMemo(
+    () => Array.from(eventRowMeta.values()).filter((m) => m.tone === "on").length,
+    [eventRowMeta],
+  );
 
   const groupedEvents = useMemo(() => {
     if (!setup) return null;
@@ -342,7 +378,7 @@ export function EngagementNotificationSetupPanel({
       <div className="py-10 flex flex-col items-center gap-2 text-zinc-500">
         <Loader2 className="w-6 h-6 animate-spin" />
         {seeding ? (
-          <p className="text-sm">Applying platform notification defaults…</p>
+          <p className="text-sm">Turning on recommended messages…</p>
         ) : null}
       </div>
     );
@@ -374,29 +410,57 @@ export function EngagementNotificationSetupPanel({
           {error}
         </div>
       ) : null}
-      <p
-        className="text-sm text-zinc-700"
-        data-testid="engagement-notifications-plain-header"
-        title={`Advanced: ${setup.profile_key}`}
-      >
+      <p className="text-sm text-zinc-700" data-testid="engagement-notifications-plain-header">
         {plainHeader}
       </p>
 
-      {editable ? (
-        <button
-          type="button"
-          onClick={() => void handleUseRecommendedSettings()}
-          className="text-sm font-medium text-zinc-800 hover:text-zinc-900 underline-offset-2 hover:underline"
-          data-testid="engagement-notifications-use-recommended"
+      {isLive && !customized && events.length > 0 ? (
+        <Callout
+          tone="warning"
+          title="No automatic messages are on for this engagement"
+          action={
+            editable ? (
+              <button
+                type="button"
+                onClick={() => void handleUseRecommendedSettings()}
+                className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
+                data-testid="engagement-notifications-use-recommended"
+              >
+                Turn on recommended messages
+              </button>
+            ) : null
+          }
         >
-          Use recommended settings
-        </button>
-      ) : null}
+          Participants will not get reminders, booking updates or reports by WhatsApp or email until you turn
+          messages on. The list below shows what we recommend.
+        </Callout>
+      ) : !isLive ? (
+        <Callout tone="info">
+          Messages marked “Will be on” are switched on automatically when this engagement is saved. You can
+          change them afterwards.
+        </Callout>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-zinc-600">
+            <span className="font-semibold text-zinc-900">{onCount}</span> of {events.length} messages are on.
+          </p>
+          {editable ? (
+            <button
+              type="button"
+              onClick={() => void handleUseRecommendedSettings()}
+              className="text-sm font-medium text-zinc-700 underline-offset-2 hover:text-zinc-900 hover:underline"
+              data-testid="engagement-notifications-use-recommended"
+            >
+              Reset to recommended
+            </button>
+          ) : null}
+        </div>
+      )}
 
       <p className="text-xs text-zinc-500">
         {readOnly
-          ? "Select a message to see who receives it."
-          : "Select a message to view or edit it for this engagement."}
+          ? "Click a message to see who gets it and what it says."
+          : "Click a message to see or change who gets it and what it says."}
       </p>
 
       {events.length === 0 ? (
@@ -431,17 +495,26 @@ export function EngagementNotificationSetupPanel({
                             {meta?.summary ?? "No messages configured"}
                           </div>
                           {event.is_extra ? (
-                            <span className="inline-block mt-1.5 text-[10px] uppercase tracking-wide text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                              Extra
+                            <span
+                              className="inline-block mt-1.5 text-[10px] uppercase tracking-wide text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded"
+                              title="Added by hand. Not part of the standard set for this kind of engagement."
+                            >
+                              Added manually
                             </span>
                           ) : null}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span
-                            className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700"
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                              meta?.tone === "on"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : meta?.tone === "pending"
+                                  ? "bg-amber-50 text-amber-800"
+                                  : "bg-zinc-100 text-zinc-500"
+                            }`}
                             data-testid="engagement-notifications-event-chip"
                           >
-                            {meta?.chip ?? "Not sending"}
+                            {meta?.chip ?? "Off"}
                           </span>
                           <ChevronRight className="w-5 h-5 text-zinc-400" aria-hidden />
                         </div>
@@ -458,13 +531,13 @@ export function EngagementNotificationSetupPanel({
       {editable && setup.addable_events?.length > 0 ? (
         <div className="flex flex-col sm:flex-row gap-2 sm:items-end border border-dashed border-zinc-300 rounded-lg p-4">
           <label className="flex-1 text-sm text-zinc-800">
-            Add another message
+            Add a message that is not in the list
             <select
               value={addEventCode}
               onChange={(e) => setAddEventCode(e.target.value)}
               className="mt-1 w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="">Select event…</option>
+              <option value="">When should it be sent?</option>
               {setup.addable_events.map((ev) => (
                 <option key={ev.code} value={ev.code}>
                   {ev.name}

@@ -14,9 +14,9 @@ export function buildDefaultEngagementCreate(
   },
 ): EngagementCreate {
   const today = new Date().toISOString().slice(0, 10);
-  const orgs = bootstrap?.organizations ?? [];
   const packages = bootstrap?.assessment_packages ?? [];
-  const nextOrganizationId = preset?.organization_id ?? orgs[0]?.organization_id ?? 0;
+  // Never pre-pick an organisation: a silent default is easy to miss and creates the camp under the wrong client.
+  const nextOrganizationId = preset?.organization_id ?? 0;
   const nextAssessmentPackageId = preset?.assessment_package_id ?? packages[0]?.package_id ?? 0;
   return {
     engagement_name: preset?.engagement_name ?? "",

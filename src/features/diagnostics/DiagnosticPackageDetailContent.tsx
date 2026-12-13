@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import {
   DndContext,
   PointerSensor,
@@ -372,7 +373,7 @@ export function DiagnosticPackageDetailContent({
 
   const removeAssignedGroup = async (groupId: number) => {
     if (!packageId) return;
-    if (!window.confirm("Remove this test group from the package?")) return;
+    if (!(await confirmDialog({ title: "Remove this test group from the package?", tone: "danger" }))) return;
     await withBusy(`remove-group-${groupId}`, async () => {
       await diagnosticPackagesApi.removeTestGroup(packageId, groupId);
     });
@@ -386,7 +387,7 @@ export function DiagnosticPackageDetailContent({
 
   const removeTestFromGroup = async (groupId: number, testId: number, testName: string) => {
     if (!packageId) return;
-    if (!window.confirm(`Remove "${testName}" from this group for this package?`)) return;
+    if (!(await confirmDialog({ title: `Remove "${testName}" from this group for this package?`, tone: "danger" }))) return;
     await withBusy(`remove-test-${groupId}-${testId}`, async () => {
       const { groupId: scopedGroupId, forked } = await ensurePackageScopedGroupId(packageId, groupId);
       if (forked) setGroupForkNote(true);

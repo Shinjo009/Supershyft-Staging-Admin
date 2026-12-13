@@ -13,7 +13,7 @@ test.describe("Notification binding wizard", () => {
   test("wizard new page shows step 1 event list", async ({ page }) => {
     await page.goto("/notifications/notifications/new");
     await expect(page.getByText("Step 1 of 3")).toBeVisible();
-    await expect(page.getByPlaceholder("Search events…")).toBeVisible();
+    await expect(page.getByPlaceholder(/When should the message go out/)).toBeVisible();
   });
 
   test("step 2 lists camp crew recipient", async ({ page }) => {
@@ -29,15 +29,15 @@ test.describe("Notification binding wizard", () => {
     await page.getByRole("button", { name: /OTP/i }).first().click();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Step 3 of 3")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Reuse existing" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Create new" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use an existing template" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Write a new template" })).toBeVisible();
   });
 
   test("email path shows side-by-side Email Preview on step 3", async ({ page }) => {
     await page.goto("/notifications/notifications/new");
     await page.getByRole("button", { name: /OTP/i }).first().click();
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Create new" }).click();
+    await page.getByRole("button", { name: "Write a new template" }).click();
     await page.getByRole("button", { name: "Email" }).click();
 
     await expect(page.getByRole("heading", { name: "Email Preview" })).toBeVisible();
@@ -52,7 +52,7 @@ test.describe("Notification binding wizard", () => {
     await page.goto("/notifications/notifications/new");
     await page.getByRole("button", { name: /OTP/i }).first().click();
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Create new" }).click();
+    await page.getByRole("button", { name: "Write a new template" }).click();
     await page.getByRole("button", { name: "WhatsApp" }).click();
 
     await expect(page.getByText("Display name", { exact: true })).toBeVisible();

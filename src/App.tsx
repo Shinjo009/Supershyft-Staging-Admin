@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { ConfirmHost, Toaster } from "./shared/ui/feedback";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { PermissionProvider, usePermissions } from "./contexts/PermissionContext";
 import type { PermissionCategory } from "./auth/permissions";
@@ -728,6 +729,8 @@ export default function App() {
       <AuthProvider>
         <PermissionProvider>
           <AppRoutes />
+          <Toaster />
+          <ConfirmHost />
         </PermissionProvider>
       </AuthProvider>
     </BrowserRouter>

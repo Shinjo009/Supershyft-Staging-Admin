@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Loader2, Plus, Search } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
@@ -217,7 +218,7 @@ export function HealthMetrics() {
   };
 
   const handleDelete = async (row: DiagnosticTestStandalone) => {
-    if (!window.confirm(`Delete health metric "${row.test_name}"?`)) return;
+    if (!(await confirmDialog({ title: `Delete health metric "${row.test_name}"?`, tone: "danger" }))) return;
     try {
       await diagnosticTestsApi.delete(row.test_id);
       setSuccessMessage("Health metric deleted.");

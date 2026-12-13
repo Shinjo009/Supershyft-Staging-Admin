@@ -84,7 +84,10 @@ export function resolveDiagnosticProviders(
 
 export type OfferingsFieldVisibility = {
   showHealthiansCampId: boolean;
+  /** Show the "is this area serviceable" box. Only camp collection uses the engagement's own address. */
   showHealthiansZoneStatus: boolean;
+  /** Keep the resolved Healthians zone in the payload (still used by single-participant B2C home bookings). */
+  keepHealthiansZoneId: boolean;
   showSlotDuration: boolean;
   clearHealthiansFields: boolean;
 };
@@ -98,6 +101,7 @@ export function getOfferingsFieldVisibility(
     return {
       showHealthiansCampId: false,
       showHealthiansZoneStatus: false,
+      keepHealthiansZoneId: false,
       showSlotDuration: false,
       clearHealthiansFields: true,
     };
@@ -109,7 +113,8 @@ export function getOfferingsFieldVisibility(
 
   return {
     showHealthiansCampId: isHealthians && isCamp,
-    showHealthiansZoneStatus: isHealthians && (isHome || isCamp),
+    showHealthiansZoneStatus: isHealthians && isCamp,
+    keepHealthiansZoneId: isHealthians && (isHome || isCamp),
     showSlotDuration: isHealthians && isCamp,
     clearHealthiansFields: !isHealthians,
   };
@@ -120,4 +125,51 @@ export function isCampCollectionProviderBlocked(
   resolved: ResolvedDiagnosticProviders
 ): boolean {
   return bloodMode === "camp_collection" && !resolved.campCollectionAllowed;
+}
+
+export type ProviderGuide = {
+  /** Plain one-liner shown under the package / collection choice. */
+  summary: string;
+  /** What the admin must still provide for this combination. */
+  needs: string[];
+  /** Handled automatically, so the admin does not worry about it. */
+  automatic: string[];
+};
+
+/**
+ * What each lab partner + collection mode needs from the admin, in plain words.
+ * Mirrors backend rules: camp barcode booking is Healthians-only and needs the Healthians camp ID
+ * and the engagement's map location; home collection uses each participant's own address.
+ */
+export function getProviderGuide(
+  provider: DiagnosticProviderKey,
+  bloodMode: string | null | undefined,
+): ProviderGuide | null {
+  const name = diagnosticProviderDisplayName(provider);
+  if (provider === "other") return null;
+  if (bloodMode === "camp_collection") {
+    if (provider !== "healthians") {
+      return { summary: CAMP_COLLECTION_HEALTHIANS_ONLY_MESSAGE, needs: [], automatic: [] };
+    }
+    return {
+      summary: "Healthians phlebotomists collect samples at the camp venue.",
+      needs: [
+        "Healthians camp ID (Healthians shares this for each camp)",
+        "Exact venue address picked from map suggestions",
+        "Camp dates with at least one blood-test cabin",
+      ],
+      automatic: ["Area serviceability check", "Barcode bookings on camp day"],
+    };
+  }
+  if (bloodMode === "home_collection") {
+    return {
+      summary: `${name} visits each participant at home. Each person picks their own slot and address.`,
+      needs: [],
+      automatic: [
+        `Serviceability is checked for each participant's address`,
+        `Bookings are made with ${name}${provider === "healthians" ? "" : ""} when a slot is chosen`,
+      ],
+    };
+  }
+  return { summary: `Lab partner: ${name}.`, needs: [], automatic: [] };
 }

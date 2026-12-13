@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "../../shared/ui/feedback";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
@@ -204,7 +205,16 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
       ""
     ).trim();
     if (code) {
-      navigate(`/engagements/${encodeURIComponent(code)}?tab=assistants`);
+      const enc = encodeURIComponent(code);
+      toast.success({
+        title: mode === "add" || !engagement?.participant_count ? "Engagement is set up" : "Changes saved",
+        description: "See what is left to do on the Overview tab.",
+        actions: [
+          { label: "Assign camp crew", to: `/engagements/${enc}?tab=assistants` },
+          { label: "Add participants", to: `/engagements/${enc}?tab=operations` },
+        ],
+      });
+      navigate(`/engagements/${enc}`);
     } else {
       navigate("/engagements");
     }
@@ -223,6 +233,10 @@ export function EngagementFormPage({ mode }: { mode: FormPageMode }) {
         const createdRow = created.data.data as { engagement_id: number; engagement_code?: string };
         const code = (createdRow.engagement_code ?? "").trim();
         if (code) {
+          toast.success({
+            title: `Engagement ${code} created`,
+            description: "It is saved as you go. Next: where is it happening?",
+          });
           navigate(`/engagements/${encodeURIComponent(code)}/edit?step=location`);
         } else {
           navigate("/engagements");

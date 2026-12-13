@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { useNavigate } from "react-router-dom";
 import { Plus, Loader2, Search } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
@@ -81,7 +82,7 @@ export function NotificationServicesTab() {
   const handleDelete = async (row: NotificationServiceItem) => {
     if (deletingId != null) return;
     if (
-      !window.confirm(
+      !await confirmDialog(
         `Delete service "${row.display_name}" (${row.service_key})? If it has already sent messages it is deactivated instead, so its send history is kept.`
       )
     ) {

@@ -121,7 +121,7 @@ test.describe("Platform emergency template variables", () => {
     await expect(page.getByText("Step 2 of 3")).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Step 3 of 3")).toBeVisible();
-    await page.getByRole("button", { name: "Create new" }).click();
+    await page.getByRole("button", { name: "Write a new template" }).click();
     await page.getByRole("button", { name: "Email" }).click();
 
     await expect(page.getByText("Emergency", { exact: true })).toBeVisible();
@@ -136,7 +136,7 @@ test.describe("Platform emergency template variables", () => {
     await expect(page.getByText("Step 2 of 3")).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Step 3 of 3")).toBeVisible();
-    await page.getByRole("button", { name: "Create new" }).click();
+    await page.getByRole("button", { name: "Write a new template" }).click();
     await page.getByRole("button", { name: "Email" }).click();
 
     await expect(page.getByRole("listitem", { name: /user\.name/i })).toBeVisible();

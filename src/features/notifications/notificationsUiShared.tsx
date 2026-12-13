@@ -573,7 +573,8 @@ export const FILTER_DEBOUNCE_MS = 300;
 
 export type TimePreset = "" | "1h" | "24h" | "7d" | "30d" | "custom";
 
-export const DEFAULT_TIME_PRESET: TimePreset = "1h";
+/** 24h: 1h often looked empty and made people think nothing was sent. */
+export const DEFAULT_TIME_PRESET: TimePreset = "24h";
 
 export const TIME_PRESETS: { key: TimePreset; label: string }[] = [
   { key: "", label: "All time" },

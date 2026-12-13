@@ -5,6 +5,9 @@ export function formatEngagementStatusLabel(status?: string | null): string {
   if (normalized === "running") return "Running";
   if (normalized === "scheduled") return "Scheduled";
   if (normalized === "completed") return "Completed";
+  if (normalized === "draft") return "Draft";
+  if (normalized === "cancelled") return "Cancelled";
+  if (normalized === "published") return "Scheduled";
   return status ?? "—";
 }
 

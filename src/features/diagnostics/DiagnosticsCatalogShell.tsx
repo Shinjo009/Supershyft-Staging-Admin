@@ -5,11 +5,11 @@ import {
   type DiagnosticsCatalogTab,
 } from "./diagnosticsCatalogPaths";
 
-const TABS: { key: DiagnosticsCatalogTab; label: string }[] = [
-  { key: "packages", label: "Packages" },
-  { key: "test-groups", label: "Profiles" },
-  { key: "tests", label: "Parameters" },
-  { key: "filter-chips", label: "Filter chips" },
+const TABS: { key: DiagnosticsCatalogTab; label: string; hint: string }[] = [
+  { key: "packages", label: "Packages", hint: "What customers and companies buy, e.g. “Full body checkup”." },
+  { key: "test-groups", label: "Profiles", hint: "Test groups inside a package, e.g. “Lipid profile”." },
+  { key: "tests", label: "Parameters", hint: "Single test results like Haemoglobin, with normal ranges and explanations." },
+  { key: "filter-chips", label: "Filter chips", hint: "Quick filters shown on the website, e.g. “Heart”, “Diabetes”." },
 ];
 
 export function DiagnosticsCatalogShell({
@@ -40,6 +40,7 @@ export function DiagnosticsCatalogShell({
           </Link>
         ))}
       </div>
+      <p className="-mt-3 mb-5 text-xs text-zinc-500">{TABS.find((t) => t.key === activeTab)?.hint}</p>
 
       {children}
     </div>

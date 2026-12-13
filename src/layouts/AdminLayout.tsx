@@ -1,84 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, NavLink, useNavigate, useLocation, Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
-import {
-  LayoutDashboard,
-  Building2,
-  CalendarCheck,
-  Users,
-  ClipboardList,
-  FlaskConical,
-  UserRound,
-  Menu,
-  LogOut,
-  X,
-  LifeBuoy,
-  ClipboardCheck,
-  Activity,
-  Inbox,
-  Library,
-  ChevronDown,
-  CreditCard,
-  Stethoscope,
-  Bell,
-  Settings,
-  Server,
-  ScrollText,
-  Handshake,
-  Tag,
-  RefreshCw,
-  PenLine,
-  Trophy,
-} from "lucide-react";
+import { ArrowLeft, Menu, LogOut, X, Inbox, RefreshCw, Search, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { usePermissions } from "../contexts/PermissionContext";
 import { PageHeaderActionsProvider, usePageHeaderChrome } from "./PageHeaderActions";
 import type { PermissionCategory } from "../auth/permissions";
 import { runDashboardRefresh } from "../features/dashboard/dashboardRefreshRegistry";
+import {
+  adminNavGroups,
+  authorNav,
+  isNavItemActive,
+  orgManagerNav,
+  quickActions,
+  type NavGroup,
+  type NavItem,
+} from "./navConfig";
+import { CommandPalette, type PaletteEntry } from "./CommandPalette";
+import { Tooltip } from "../shared/ui/feedback";
 
-const primaryNavItems = [
-  { to: "/", icon: LayoutDashboard, label: "Dashboard", end: true as const, category: null },
-  { to: "/users", icon: UserRound, label: "Users", category: "users" },
-  { to: "/experts", icon: Stethoscope, label: "Experts", category: "experts" },
-  { to: "/organisations", icon: Building2, label: "Organisations", category: "organizations" },
-  { to: "/diagnostics/packages", icon: FlaskConical, label: "Diagnostics", category: "diagnostics" },
-  { to: "/notifications/logs", icon: Bell, label: "Notifications", category: "notifications" },
-  { to: "/engagements", icon: CalendarCheck, label: "Engagements", category: "engagements" },
-  { to: "/support", icon: LifeBuoy, label: "Support", category: "support" },
-  { to: "/server", icon: Server, label: "Server", category: "system_monitoring" },
-  { to: "/integration-logs", icon: ScrollText, label: "Integration logs", category: "system_monitoring" },
-  { to: "/settings", icon: Settings, label: "Settings", category: "platform_settings" },
-  { to: "/employees", icon: Users, label: "Employees", category: "employees" },
-  { to: "/partners", icon: Handshake, label: "Partners", category: "partners" },
-  { to: "/blog", icon: PenLine, label: "Blog Dashboard", end: false as const, category: "blog" },
-];
-
-const libraryNavItems = [
-  { to: "/assessments/packages", icon: ClipboardList, label: "Assessments", category: "assessments" },
-  { to: "/discounts", icon: Tag, label: "Discounts", category: "discounts" },
-  { to: "/payments/bookings", icon: CreditCard, label: "Payments", category: "payments_bookings" },
-  { to: "/checklists", icon: ClipboardCheck, label: "Checklist templates", category: "checklists_tasks" },
-  { to: "/library/health-metrics", icon: Activity, label: "Health Metrics", category: "diagnostics" },
-  { to: "/superclub", icon: Trophy, label: "Super Club", category: "superclub" },
-];
-
-const orgManagerNavItems = [
-  { to: "/organisations", icon: Building2, label: "Organisations" },
-  { to: "/engagements/console", icon: CalendarCheck, label: "Engagement Console" },
-];
-
-const authorNavItems = [{ to: "/blog", icon: PenLine, label: "Blog Dashboard", end: false as const }];
-
-function isLibraryPath(pathname: string) {
-  return (
-    pathname.startsWith("/assessments") ||
-    pathname.startsWith("/discounts") ||
-    pathname.startsWith("/payments") ||
-    pathname.startsWith("/checklists") ||
-    pathname.startsWith("/library") ||
-    pathname.startsWith("/superclub")
-  );
-}
+const SIDEBAR_KEY = "admin.sidebarCollapsed";
 
 function pageTitleForPath(pathname: string): string {
   const exact: Record<string, string> = {
@@ -143,24 +83,67 @@ export function AdminLayout() {
 
 function AdminLayoutView() {
   const { headerRef, titleRef, rightRef, setSlot, pageTitleOverride } = usePageHeaderChrome();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== "undefined" && window.localStorage.getItem(SIDEBAR_KEY) === "1",
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { logout, userProfile, userId, displayName, employeeRole, pendingTaskCount } = useAuth();
   const { canView } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const pendingBadgeCount =
     employeeRole === "organization_manager" ? null : pendingTaskCount;
-  const [libraryOpen, setLibraryOpen] = useState(() => isLibraryPath(location.pathname));
-  const libraryExpanded = libraryOpen || isLibraryPath(location.pathname);
   const isOrgManager = employeeRole === "organization_manager";
   const isAuthor = employeeRole === "author";
-  const visiblePrimaryItems = primaryNavItems.filter(
-    (item) => item.category === null || canView(item.category as PermissionCategory)
-  );
-  const visibleLibraryItems = libraryNavItems.filter((item) =>
-    canView(item.category as PermissionCategory)
-  );
+
+  useEffect(() => {
+    window.localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? "1" : "0");
+  }, [sidebarCollapsed]);
+
+  const navGroups: NavGroup[] = useMemo(() => {
+    if (isAuthor) return [{ id: "author", label: null, items: authorNav }];
+    if (isOrgManager) return [{ id: "org", label: null, items: orgManagerNav }];
+    return adminNavGroups
+      .map((g) => ({
+        ...g,
+        items: g.items.filter((i) => i.category === null || canView(i.category as PermissionCategory)),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [isAuthor, isOrgManager, canView]);
+
+  const paletteEntries: PaletteEntry[] = useMemo(() => {
+    const pages = navGroups.flatMap((g) =>
+      g.items.map((i) => ({
+        id: `page:${i.to}`,
+        label: i.label,
+        hint: i.hint,
+        to: i.to,
+        icon: i.icon,
+        group: "Go to",
+        keywords: i.keywords,
+      })),
+    );
+    const actions =
+      isAuthor || isOrgManager
+        ? []
+        : quickActions
+            .filter((a) => a.category === null || canView(a.category as PermissionCategory))
+            .map((a) => ({ id: a.id, label: a.label, hint: a.hint, to: a.to, icon: a.icon, group: "Do", keywords: a.keywords }));
+    return [...actions, ...pages];
+  }, [navGroups, isAuthor, isOrgManager, canView]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const pageTitle = useMemo(
     () => pageTitleOverride?.title ?? pageTitleForPath(location.pathname),
     [location.pathname, pageTitleOverride?.title],
@@ -204,10 +187,41 @@ function AdminLayoutView() {
   const closeMobileMenu = () => setMobileMenuOpen(false);
   const toggleMobileMenu = () => setMobileMenuOpen((o) => !o);
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-      isActive ? "bg-zinc-100 text-zinc-900" : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
-    }`;
+  const renderNavItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const active = isNavItemActive(item, location.pathname);
+    const link = (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end ?? false}
+        onClick={closeMobileMenu}
+        aria-current={active ? "page" : undefined}
+        aria-label={sidebarCollapsed ? item.label : undefined}
+        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+          sidebarCollapsed ? "justify-center" : ""
+        } ${active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"}`}
+      >
+        <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+      </NavLink>
+    );
+    return (
+      <Tooltip
+        key={item.to}
+        placement="right"
+        delay={sidebarCollapsed ? 0 : 600}
+        content={
+          <span>
+            <span className="block font-semibold">{item.label}</span>
+            {item.hint}
+          </span>
+        }
+      >
+        {link}
+      </Tooltip>
+    );
+  };
 
   return (
     <div className={`flex bg-zinc-50 ${isBlogWriter ? "h-dvh overflow-hidden" : "min-h-screen"}`}>
@@ -226,12 +240,14 @@ function AdminLayoutView() {
         className={`
           fixed lg:static inset-y-0 left-0 z-50
           flex flex-col bg-white border-r border-zinc-200 transition-transform duration-200 ease-out
-          ${sidebarCollapsed ? "w-16" : "w-56"}
+          ${sidebarCollapsed ? "w-16" : "w-60"}
           ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
         `}
       >
-        <div className="h-14 flex items-center justify-between px-4 border-b border-zinc-200 shrink-0">
-          {!sidebarCollapsed && (
+        <div className={`h-14 flex items-center px-4 border-b border-zinc-200 shrink-0 ${sidebarCollapsed ? "justify-center" : "justify-between"}`}>
+          {sidebarCollapsed ? (
+            <img src="/super-shyft.png" alt="Super Shyft" className="h-7 w-7 rounded-sm object-contain" />
+          ) : (
             <div className="flex items-center gap-2">
               <img
                 src="/super-shyft.png"
@@ -245,13 +261,6 @@ function AdminLayoutView() {
           )}
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              className="hidden lg:block p-2 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <button
               onClick={closeMobileMenu}
               className="lg:hidden p-2 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
               aria-label="Close menu"
@@ -260,130 +269,57 @@ function AdminLayoutView() {
             </button>
           </div>
         </div>
-        <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-          {isAuthor ? (
-            authorNavItems.map(({ to, icon: Icon, label, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                onClick={closeMobileMenu}
-                className={({ isActive }) =>
-                  `${navLinkClass({ isActive })} ${sidebarCollapsed ? "justify-center" : ""}`
-                }
-              >
-                <Icon className="w-5 h-5 shrink-0" />
-                {!sidebarCollapsed && <span>{label}</span>}
-              </NavLink>
-            ))
-          ) : isOrgManager ? (
-            orgManagerNavItems.map(({ to, icon: Icon, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={closeMobileMenu}
-                className={({ isActive }) =>
-                  `${navLinkClass({ isActive })} ${sidebarCollapsed ? "justify-center" : ""}`
-                }
-              >
-                <Icon className="w-5 h-5 shrink-0" />
-                {!sidebarCollapsed && <span>{label}</span>}
-              </NavLink>
-            ))
-          ) : (
-            <>
-          {visiblePrimaryItems.slice(0, 4).map(({ to, icon: Icon, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end ?? false}
-              onClick={closeMobileMenu}
-              className={({ isActive }) =>
-                `${navLinkClass({ isActive })} ${sidebarCollapsed ? "justify-center" : ""}`
-              }
-            >
-              <Icon className="w-5 h-5 shrink-0" />
-              {!sidebarCollapsed && <span>{label}</span>}
-            </NavLink>
-          ))}
-          {sidebarCollapsed ? (
-            visibleLibraryItems.map(({ to, icon: Icon, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={closeMobileMenu}
-                title={label}
-                className={({ isActive }) =>
-                  `${navLinkClass({ isActive })} justify-center`
-                }
-              >
-                <Icon className="w-5 h-5 shrink-0" />
-              </NavLink>
-            ))
-          ) : visibleLibraryItems.length > 0 ? (
-            <div className="pt-0.5">
+        {!isAuthor ? (
+          <div className="px-2 pt-2">
+            <Tooltip content="Search and jump to (Ctrl K)" placement="right" disabled={!sidebarCollapsed}>
               <button
                 type="button"
-                onClick={() => setLibraryOpen((o) => !o)}
-                className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isLibraryPath(location.pathname)
-                    ? "bg-zinc-100 text-zinc-900"
-                    : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                onClick={() => setPaletteOpen(true)}
+                className={`flex w-full items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-sm text-zinc-500 hover:bg-white hover:text-zinc-800 ${
+                  sidebarCollapsed ? "justify-center" : ""
                 }`}
-                aria-expanded={libraryExpanded}
+                aria-label="Search and jump to (Ctrl K)"
               >
-                <Library className="w-5 h-5 shrink-0" />
-                <span className="flex-1 text-left">Library</span>
-                <ChevronDown
-                  className={`w-4 h-4 shrink-0 text-zinc-400 transition-transform ${
-                    libraryExpanded ? "rotate-180" : ""
-                  }`}
-                  aria-hidden
-                />
+                <Search className="h-4 w-4 shrink-0" aria-hidden />
+                {!sidebarCollapsed ? (
+                  <>
+                    <span className="flex-1 text-left">Search…</span>
+                    <kbd className="rounded border border-zinc-200 bg-white px-1 text-[10px] font-medium text-zinc-400">Ctrl K</kbd>
+                  </>
+                ) : null}
               </button>
-              {libraryExpanded && (
-                <div className="mt-0.5 ml-2 pl-2 border-l border-zinc-200 space-y-0.5">
-                  {visibleLibraryItems.map(({ to, icon: Icon, label }) => (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      onClick={closeMobileMenu}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                          isActive
-                            ? "bg-zinc-100 text-zinc-900"
-                            : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
-                        }`
-                      }
-                    >
-                      <Icon className="w-4 h-4 shrink-0 opacity-80" />
-                      <span>{label}</span>
-                    </NavLink>
-                  ))}
-                </div>
-              )}
+            </Tooltip>
+          </div>
+        ) : null}
+        <nav className="flex-1 overflow-y-auto p-2" aria-label="Main">
+          {navGroups.map((g, gi) => (
+            <div key={g.id} className={gi > 0 ? "mt-3" : ""}>
+              {g.label ? (
+                sidebarCollapsed ? (
+                  <div className="mx-3 mb-2 border-t border-zinc-200" aria-hidden />
+                ) : (
+                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    {g.label}
+                  </p>
+                )
+              ) : null}
+              <div className="space-y-0.5">{g.items.map(renderNavItem)}</div>
             </div>
-          ) : null}
-
-          {visiblePrimaryItems
-            .slice(4)
-            .map(({ to, icon: Icon, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end ?? false}
-              onClick={closeMobileMenu}
-              className={({ isActive }) =>
-                `${navLinkClass({ isActive })} ${sidebarCollapsed ? "justify-center" : ""}`
-              }
-            >
-              <Icon className="w-5 h-5 shrink-0" />
-              {!sidebarCollapsed && <span>{label}</span>}
-            </NavLink>
           ))}
-            </>
-          )}
         </nav>
+        <div className="hidden border-t border-zinc-200 p-2 lg:block">
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 ${
+              sidebarCollapsed ? "justify-center" : ""
+            }`}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <PanelLeftClose className="h-[18px] w-[18px]" />}
+            {!sidebarCollapsed && <span>Collapse</span>}
+          </button>
+        </div>
       </aside>
       ) : null}
 
@@ -512,6 +448,7 @@ function AdminLayoutView() {
           <Outlet key={location.pathname} />
         </main>
       </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} entries={paletteEntries} />
     </div>
   );
 }

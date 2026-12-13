@@ -148,7 +148,7 @@ base.describe("Notification logs tab (mocked API)", () => {
     await expect(page).toHaveURL(/\/notifications\/logs/);
   });
 
-  base("defaults date range to 1h and uses user search combobox", async ({ page }) => {
+  base("defaults date range to 24h and uses user search combobox", async ({ page }) => {
     const search = page.getByRole("combobox", { name: /search by name, phone, or email/i });
     await expect(search).toBeVisible();
 
@@ -163,7 +163,7 @@ base.describe("Notification logs tab (mocked API)", () => {
       expect(searchBox.x).toBeLessThan(allBox.x);
     }
 
-    await expect(page.getByLabel("Date range")).toHaveValue("1h");
+    await expect(page.getByLabel("Date range")).toHaveValue("24h");
     await expect(page.getByLabel("Service", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Channel", { exact: true })).toBeVisible();
     await expect(page.getByPlaceholder("Engagement")).toBeVisible();
@@ -182,11 +182,11 @@ base.describe("Notification logs tab (mocked API)", () => {
     await expect(page.getByRole("columnheader", { name: /^Completed$/i })).toHaveCount(0);
   });
 
-  base("shows Logs / Services / Event Rules tabs without Events", async ({ page }) => {
+  base("shows Sent messages / Automatic rules / Message templates tabs", async ({ page }) => {
     const tabBar = page.locator("div.flex.gap-1.mb-5.border-b.border-zinc-200");
-    await expect(tabBar.getByRole("button", { name: "Logs", exact: true })).toBeVisible();
-    await expect(tabBar.getByRole("button", { name: "Services", exact: true })).toBeVisible();
-    await expect(tabBar.getByRole("button", { name: "Event Rules", exact: true })).toBeVisible();
+    await expect(tabBar.getByRole("button", { name: "Sent messages", exact: true })).toBeVisible();
+    await expect(tabBar.getByRole("button", { name: "Message templates", exact: true })).toBeVisible();
+    await expect(tabBar.getByRole("button", { name: "Automatic rules", exact: true })).toBeVisible();
     await expect(tabBar.getByRole("button", { name: "Events", exact: true })).toHaveCount(0);
   });
 });

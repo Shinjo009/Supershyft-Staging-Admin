@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Search, Plus, Loader2 } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
@@ -183,7 +184,7 @@ export function Partners() {
   const handleDeleteLinkedExpert = async () => {
     if (linkedExpertId == null) return;
     if (
-      !window.confirm(
+      !await confirmDialog(
         "Delete this partner's expert profile? This cannot be undone. You can change partner role after deletion."
       )
     ) {

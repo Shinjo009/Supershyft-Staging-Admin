@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { ChevronDown, Loader2, Plus, Search } from "lucide-react";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
 import { Modal } from "../../shared/ui/Modal";
@@ -488,7 +489,7 @@ export function DiagnosticTests() {
   };
 
   const handleDelete = async (row: DiagnosticTestStandalone) => {
-    if (!window.confirm(`Delete parameter "${row.test_name}"?`)) return;
+    if (!(await confirmDialog({ title: `Delete parameter "${row.test_name}"?`, tone: "danger" }))) return;
     try {
       await diagnosticTestsApi.delete(row.test_id);
       await fetchTests();

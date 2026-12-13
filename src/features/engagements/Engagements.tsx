@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import {
   Search,
   Plus,
@@ -115,7 +116,7 @@ function formatEmployeeAssignLabel(emp: EmployeeListItem): string {
   return role ? `${name} · ${role}` : name;
 }
 
-function EngagementChecklistModal({
+export function EngagementChecklistModal({
   open,
   onClose,
   engagement,
@@ -123,7 +124,7 @@ function EngagementChecklistModal({
 }: {
   open: boolean;
   onClose: () => void;
-  engagement: EngagementListItem | null;
+  engagement: Pick<EngagementListItem, "engagement_id" | "engagement_code" | "engagement_name"> | null;
   onChanged: () => void;
 }) {
   const [checklists, setChecklists] = useState<EngagementChecklist[]>([]);
@@ -708,7 +709,7 @@ function EngagementTypesModal({
 
   const handleToggleActive = async (item: EngagementTypeItem) => {
     if (item.is_active) {
-      const confirmed = window.confirm(
+      const confirmed = await confirmDialog(
         `Deactivate engagement type "${item.display_name}"? It will no longer appear in selectors.`
       );
       if (!confirmed) return;
@@ -1266,7 +1267,24 @@ export function Engagements({
     }
   };
 
-  const getOrgName = (id: number) => organizations.find((o) => o.organization_id === id)?.name ?? String(id);
+  const getOrgName = (id: number) => organizations.find((o) => o.organization_id === id)?.name ?? `#${id}`;
+
+  // Types feed the "All types" filter; previously they only loaded after opening "Manage types".
+  useEffect(() => {
+    engagementTypesApi
+      .list()
+      .then((res) => setEngagementTypes(res.data.data ?? []))
+      .catch(() => undefined);
+  }, []);
+
+  // The list returns organisation IDs only: fetch names for the rows on screen.
+  useEffect(() => {
+    const ids = new Set(data.map((r) => r.organization_id).filter((id): id is number => Boolean(id)));
+    ids.forEach((id) => {
+      if (!organizations.some((o) => o.organization_id === id)) void ensureOrgInList(id);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
 
   const openOrgView = useCallback((organizationId: number) => {
     if (!organizationId) return;
@@ -1449,16 +1467,15 @@ export function Engagements({
           <PageHeaderActions>
             <PermissionGate category="engagements" taskKey="participants" action="edit">
               <HeaderActionButton
-                label="Manage Engagement Participants"
+                label="Move participants"
                 icon={ArrowRightLeft}
                 variant="secondary"
-                iconOnly
                 onClick={() => setManageParticipantsOpen(true)}
               />
             </PermissionGate>
             <PermissionGate category="platform_settings" taskKey="engagement_types" action="edit">
               <HeaderActionButton
-                label="Manage Types"
+                label="Engagement types"
                 icon={Settings}
                 variant="secondary"
                 iconOnly
@@ -1466,7 +1483,7 @@ export function Engagements({
               />
             </PermissionGate>
             <HeaderActionButton
-              label="Data Completeness"
+              label="Data completeness"
               icon={Database}
               variant="secondary"
               iconOnly
@@ -1474,7 +1491,7 @@ export function Engagements({
             />
             <PermissionGate category="engagements" taskKey="records" action="edit">
               {listTab === "organizations" ? (
-                <HeaderActionButton label="Add Engagement" icon={Plus} iconOnly onClick={() => void openAdd()} />
+                <HeaderActionButton label="New engagement" icon={Plus} onClick={() => void openAdd()} />
               ) : null}
             </PermissionGate>
           </PageHeaderActions>
@@ -1490,7 +1507,7 @@ export function Engagements({
               : "border-transparent text-zinc-500 hover:text-zinc-700"
           }`}
         >
-          Organizations
+          Company camps (B2B)
         </button>
         <button
           type="button"
@@ -1501,7 +1518,7 @@ export function Engagements({
               : "border-transparent text-zinc-500 hover:text-zinc-700"
           }`}
         >
-          Users
+          Individual bookings (B2C)
         </button>
       </div>
 
@@ -1516,7 +1533,7 @@ export function Engagements({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
           <input
             type="search"
-            placeholder="Search by name, code, city..."
+            placeholder="Search by name, code or city"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"
@@ -1596,6 +1613,18 @@ export function Engagements({
           </div>
         </div>
       </div>
+      {statusFilters.length > 0 && statusFilters.length < STATUS_OPTIONS.length ? (
+        <p className="-mt-2 mb-3 text-xs text-zinc-500">
+          Showing only {statusFilters.map((s) => formatEngagementStatusLabel(s).toLowerCase()).join(" and ")} engagements.{" "}
+          <button
+            type="button"
+            onClick={() => setStatusFilters([])}
+            className="font-medium text-zinc-800 underline underline-offset-2 hover:text-zinc-950"
+          >
+            Show all, including drafts and past ones
+          </button>
+        </p>
+      ) : null}
 
       <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
         {loading ? (

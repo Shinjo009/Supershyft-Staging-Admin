@@ -1587,7 +1587,7 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           {!draftBloodResult && !draftBloodError && !draftingBlood && (
             <>
               <p className="text-sm text-zinc-700">
-                Draft Metsights blood-parameter answers from each participant&apos;s Healthians blood
+                Draft Metsights blood-parameter answers from each participant&apos;s lab blood
                 booking into questionnaire responses for{" "}
                 <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span>.
               </p>
@@ -1686,12 +1686,12 @@ export function EngagementOperationsPanel({ engagement, active, onEngagementUpda
           {!reloadProviderBloodResult && !reloadProviderBloodError && !reloadingProviderBlood && (
             <>
               <p className="text-sm text-zinc-700">
-                Re-fetch Healthians digital lab values and overwrite stored blood parameters for
+                Re-fetch digital lab values from the lab partner and overwrite stored blood parameters for
                 every participant in{" "}
                 <span className="font-semibold">{engagement?.engagement_name ?? "this engagement"}</span>.
               </p>
               <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                <li>Uses the same logic as user API <span className="font-mono">reload=1</span> (skips cache).</li>
+                <li>Always fetches fresh data from the lab (ignores saved copies).</li>
                 <li>Participants without a Metsights record or provider booking are skipped.</li>
                 <li>Does not send participant notifications.</li>
                 <li>May take several minutes for large engagements.</li>

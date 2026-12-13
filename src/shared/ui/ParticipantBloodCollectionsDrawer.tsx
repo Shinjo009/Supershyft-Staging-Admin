@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { confirmDialog } from "./feedback";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { ParticipantBloodBooking } from "../../lib/api";
 import { getApiError, participantsApi } from "../../lib/api";
@@ -144,7 +145,7 @@ export function ParticipantBloodCollectionsDrawer({
     const msg = hasLab
       ? "This collection has lab data. It will be marked cancelled (not fully removed). Continue?"
       : "Remove this collection record?";
-    if (!window.confirm(msg)) return;
+    if (!(await confirmDialog({ title: msg }))) return;
     setSaving(true);
     setError(null);
     try {

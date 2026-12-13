@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
@@ -197,7 +198,7 @@ export function BlogDashboard() {
   }
 
   async function removeCategory(item: BlogCategory) {
-    if (!window.confirm(`Delete “${item.name}”? Posts in it stay, without a category.`)) return;
+    if (!(await confirmDialog({ title: `Delete “${item.name}”? Posts in it stay, without a category.`, tone: "danger" }))) return;
     setError("");
     try {
       await deleteCategory(item.id);
@@ -214,7 +215,7 @@ export function BlogDashboard() {
   }
 
   async function removePost(post: ListedPost) {
-    if (!window.confirm(`Delete “${post.title}”?`)) return;
+    if (!(await confirmDialog({ title: `Delete “${post.title}”?`, tone: "danger" }))) return;
     setMenuId(null);
     setError("");
     try {

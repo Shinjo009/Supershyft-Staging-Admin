@@ -155,10 +155,12 @@ test.describe("Engagement wizard cleanup", () => {
     await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
   });
 
-  test("offerings hides zone id input for Healthians home collection", async ({ page }) => {
+  test("offerings hides zone id input and area check for Healthians home collection", async ({ page }) => {
+    // Home collection books against each participant's own address, so the venue check is not shown.
     await mockEditWizard(page, "healthians");
     await page.goto(`/engagements/${ENGAGEMENT_CODE}/edit?step=offerings`);
+    await expect(page.getByTestId("blood-collection-mode")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel(/Healthians Zone ID/i)).toHaveCount(0);
-    await expect(page.getByTestId("healthians-zone-status")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("healthians-zone-status")).toHaveCount(0);
   });
 });

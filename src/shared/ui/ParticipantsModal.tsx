@@ -2811,7 +2811,7 @@ export function ParticipantsModal({
             {paidUpdateError && <p className="text-sm text-red-600 mb-3">{paidUpdateError}</p>}
             {bookingIdEditMode && canEditBookingId && (
               <p className="text-xs text-zinc-500 mb-3">
-                Updates the current active collection&apos;s Healthians booking ID (same as in Blood
+                Updates the current active collection&apos;s lab booking ID (same as in Blood
                 collection history).
               </p>
             )}
@@ -3684,7 +3684,7 @@ export function ParticipantsModal({
                   {selectedCount !== 1 ? "s" : ""}:
                 </p>
                 <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                  <li>Fetch report and digital values from Healthians</li>
+                  <li>Fetch the report and digital values from the lab partner</li>
                   <li>Update individual health report records</li>
                   <li>Draft blood-parameter questionnaire responses</li>
                   <li>Sync unsubmitted blood categories to Metsights</li>

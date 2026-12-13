@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import {
   DndContext,
   PointerSensor,
@@ -128,7 +129,7 @@ export function DiagnosticTestGroupDetailContent({ groupId, onUpdated }: Diagnos
   };
 
   const removeGroupFilterChip = async (filterChipId: number) => {
-    if (!window.confirm("Remove this filter chip from the group?")) return;
+    if (!(await confirmDialog({ title: "Remove this filter chip from the group?", tone: "danger" }))) return;
     setGroupTestsError(null);
     try {
       await diagnosticTestGroupsApi.removeFilterChip(groupId, filterChipId);
@@ -140,7 +141,7 @@ export function DiagnosticTestGroupDetailContent({ groupId, onUpdated }: Diagnos
   };
 
   const handleRemoveTest = async (test: DiagnosticTestStandalone) => {
-    if (!window.confirm("Remove this test from this group?")) return;
+    if (!(await confirmDialog({ title: "Remove this test from this group?", tone: "danger" }))) return;
     try {
       await diagnosticTestGroupsApi.removeTest(groupId, test.test_id);
       await loadTests();

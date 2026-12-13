@@ -18,6 +18,8 @@ const cardClass = "rounded-xl border border-zinc-200 p-4 space-y-2";
 type Props = {
   formData: EngagementCreate;
   selectedTypeLabel: string | null;
+  organizationName?: string | null;
+  needsBlood?: boolean;
   packageLabels: { single?: string; male?: string; female?: string };
   providers: ResolvedDiagnosticProviders;
   scheduleIntent: ScheduleIntent;
@@ -67,6 +69,8 @@ function ReviewField({ label, value }: { label: string; value: string }) {
 export function EngagementWizardReviewStep({
   formData,
   selectedTypeLabel,
+  organizationName,
+  needsBlood,
   packageLabels,
   providers,
   scheduleIntent,
@@ -126,7 +130,10 @@ export function EngagementWizardReviewStep({
           <ReviewField label="Type" value={selectedTypeLabel ?? "—"} />
           <ReviewField label="Name" value={formData.engagement_name?.trim() || "—"} />
           <ReviewField label="Code" value={formData.engagement_code?.trim() || "(auto-generated)"} />
-          <ReviewField label="Organisation ID" value={String(formData.organization_id ?? "None")} />
+          <ReviewField
+            label="Organisation"
+            value={organizationName || (formData.organization_id ? `#${formData.organization_id}` : "None (public)")}
+          />
           <ReviewField label="Start" value={formData.start_date || "—"} />
           <ReviewField label="End" value={formData.end_date || "—"} />
         </dl>
@@ -157,11 +164,21 @@ export function EngagementWizardReviewStep({
           ) : null}
           {packageLabels.male ? <ReviewField label="Male package" value={packageLabels.male} /> : null}
           {packageLabels.female ? <ReviewField label="Female package" value={packageLabels.female} /> : null}
-          <ReviewField label="Provider" value={diagnosticProviderDisplayName(providers.primary)} />
-          <ReviewField
-            label="Blood collection"
-            value={formatBloodCollectionLabel(formData.blood_collection_type)}
-          />
+          {providers.primary !== "other" ? (
+            <ReviewField label="Lab partner" value={diagnosticProviderDisplayName(providers.primary)} />
+          ) : null}
+          {needsBlood !== false ? (
+            <ReviewField
+              label="Blood collection"
+              value={formatBloodCollectionLabel(formData.blood_collection_type)}
+            />
+          ) : null}
+          {formData.blood_collection_type === "camp_collection" && providers.primary === "healthians" ? (
+            <ReviewField
+              label="Healthians camp ID"
+              value={formData.external_camp_id ? String(formData.external_camp_id) : "Not added yet — needed before camp day"}
+            />
+          ) : null}
           {formData.consultation_mode ? (
             <ReviewField
               label="Consultation"
@@ -170,9 +187,11 @@ export function EngagementWizardReviewStep({
           ) : null}
           <ReviewField
             label="Payment"
-            value={formData.payment_type === "paid_by_patient" ? "Paid by patient" : "Paid by group"}
+            value={formData.payment_type === "paid_by_patient" ? "Participant pays" : "Organisation pays"}
           />
-          <ReviewField label="Auto booking" value={formData.auto_booking ? "On" : "Off"} />
+          {needsBlood !== false && formData.blood_collection_type !== "camp_collection" ? (
+            <ReviewField label="Auto booking" value={formData.auto_booking ? "On" : "Off"} />
+          ) : null}
         </dl>
       </section>
 

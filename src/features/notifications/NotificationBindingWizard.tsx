@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Callout } from "../../shared/ui/feedback";
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import { ArrowLeft, Check, ChevronDown, Eye, Loader2, Mail, Maximize2, Search } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
@@ -763,7 +764,6 @@ export function NotificationBindingWizard() {
     }
   };
 
-  const stepTitle = step === 1 ? "Event" : step === 2 ? "Recipient" : "Content";
 
   if (loading) {
     return (
@@ -787,12 +787,34 @@ export function NotificationBindingWizard() {
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <header>
             <h1 className="text-xl font-semibold text-zinc-900">
-              {isEdit ? "Edit notification binding" : "Create notification binding"}
+              {isEdit ? "Change automatic message" : "Set up an automatic message"}
             </h1>
-            <p className="text-sm text-zinc-500 mt-1">
-              Step {step} of 3 — {stepTitle}
-              {mode === "engagement" && " (binding applies only to this engagement)"}
-            </p>
+            <p className="mt-1 text-sm text-zinc-500">Step {step} of 3</p>
+            <ol className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" aria-label="Steps">
+              {(["When", "Who gets it", "What it says"] as const).map((label, i) => (
+                <li key={label} className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ${
+                      step === i + 1
+                        ? "bg-zinc-900 text-white"
+                        : step > i + 1
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-zinc-100 text-zinc-500"
+                    }`}
+                  >
+                    {i + 1}. {label}
+                  </span>
+                  {i < 2 ? <span className="text-zinc-300">›</span> : null}
+                </li>
+              ))}
+            </ol>
+            {mode === "engagement" ? (
+              <p className="mt-2 text-xs text-zinc-500">Applies only to this engagement.</p>
+            ) : (
+              <p className="mt-2 text-xs text-zinc-500">
+                Applies to engagements created from now on. Existing engagements keep their own messages.
+              </p>
+            )}
           </header>
           {selectedEvent && step > 1 ? (
             <span className="inline-flex max-w-md items-center rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs text-zinc-700">
@@ -819,7 +841,7 @@ export function NotificationBindingWizard() {
                 type="search"
                 value={eventSearch}
                 onChange={(e) => setEventSearch(e.target.value)}
-                placeholder="Search events…"
+                placeholder="When should the message go out? e.g. “booked”, “report”, “reminder”"
                 className="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
               />
             </div>
@@ -835,8 +857,17 @@ export function NotificationBindingWizard() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 text-left">
-                        <div className="font-medium text-zinc-900">{ev.name}</div>
-                        <div className="text-xs font-mono text-zinc-500 mt-0.5">{ev.code}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-zinc-900">{ev.name}</span>
+                          {ev.status && ev.status !== "current" ? (
+                            <span
+                              className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-800"
+                              title="The system does not trigger this event yet, so a rule on it will not send anything for now."
+                            >
+                              Not live yet
+                            </span>
+                          ) : null}
+                        </div>
                         {ev.trigger_notes ? (
                           <p className="text-xs text-zinc-500 mt-2 line-clamp-2">{ev.trigger_notes}</p>
                         ) : null}
@@ -1033,7 +1064,7 @@ export function NotificationBindingWizard() {
                 }}
                 className={filterChipClass(serviceMode === "reuse")}
               >
-                Reuse existing
+                Use an existing template
               </button>
               <button
                 type="button"
@@ -1043,7 +1074,7 @@ export function NotificationBindingWizard() {
                 }}
                 className={filterChipClass(serviceMode === "create")}
               >
-                Create new
+                Write a new template
               </button>
             </div>
 
@@ -1055,7 +1086,7 @@ export function NotificationBindingWizard() {
                     type="search"
                     value={serviceSearch}
                     onChange={(e) => setServiceSearch(e.target.value)}
-                    placeholder="Search services…"
+                    placeholder="Search templates…"
                     className="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
                   />
                 </div>
@@ -1082,12 +1113,12 @@ export function NotificationBindingWizard() {
                   })}
                 </div>
                 {editingServiceId != null ? (
-                  <p className="text-xs text-zinc-600">
-                    Selected service will be linked to this binding. You can adjust fields below before
-                    saving.
-                  </p>
+                  <Callout tone="warning" title="Changes below update this template everywhere">
+                    This template may also be used by other rules and engagements. If you only want different
+                    wording here, choose “Write a new template” instead.
+                  </Callout>
                 ) : (
-                  <p className="text-xs text-zinc-500">Pick a service to attach to this event and recipient.</p>
+                  <p className="text-xs text-zinc-500">Pick the template to send.</p>
                 )}
               </div>
             ) : null}

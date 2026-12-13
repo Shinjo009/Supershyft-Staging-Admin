@@ -12,11 +12,11 @@ test.describe("Notifications area (staging)", () => {
     await expect(page).toHaveURL(/\/notifications\/logs/);
   });
 
-  test("shows Logs, Services, Event Rules tabs (no Events)", async ({ page }) => {
+  test("shows Sent messages, Automatic rules, Message templates tabs", async ({ page }) => {
     const tabBar = page.locator("div.flex.gap-1.mb-5.border-b.border-zinc-200");
-    await expect(tabBar.getByRole("button", { name: "Logs", exact: true })).toBeVisible();
-    await expect(tabBar.getByRole("button", { name: "Services", exact: true })).toBeVisible();
-    await expect(tabBar.getByRole("button", { name: "Event Rules", exact: true })).toBeVisible();
+    await expect(tabBar.getByRole("button", { name: "Sent messages", exact: true })).toBeVisible();
+    await expect(tabBar.getByRole("button", { name: "Message templates", exact: true })).toBeVisible();
+    await expect(tabBar.getByRole("button", { name: "Automatic rules", exact: true })).toBeVisible();
     await expect(tabBar.getByRole("button", { name: "Notifications", exact: true })).toHaveCount(0);
     await expect(tabBar.getByRole("button", { name: "Events", exact: true })).toHaveCount(0);
   });
@@ -67,7 +67,7 @@ test.describe("Notifications area (staging)", () => {
   });
 
   test("Services add page uses channel-specific fields", async ({ page }) => {
-    await page.getByRole("button", { name: "Services" }).click();
+    await page.getByRole("button", { name: "Message templates" }).click();
     await expect(page).toHaveURL(/\/notifications\/services/);
 
     const addBtn = page.getByRole("button", { name: /add service/i });
@@ -89,8 +89,8 @@ test.describe("Notifications area (staging)", () => {
     }
   });
 
-  test("Event Rules bindings tab loads list with search", async ({ page }) => {
-    await page.getByRole("button", { name: "Event Rules" }).click();
+  test("Automatic rules tab loads list with search", async ({ page }) => {
+    await page.getByRole("button", { name: "Automatic rules" }).click();
     await expect(page).toHaveURL(/\/notifications\/notifications$/);
     await expect(page.getByPlaceholder(/search events, recipients, services/i)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: /Event/i })).toBeVisible();

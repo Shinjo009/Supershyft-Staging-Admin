@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { confirmDialog } from "../../shared/ui/feedback";
 import { useLocation } from "react-router-dom";
 import { Calendar, Columns3, Loader2, Trash2, X } from "lucide-react";
 import { DataTable, type Column } from "../../shared/ui/DataTable";
@@ -198,7 +199,7 @@ export function NotificationLogsTab() {
   ]);
 
   const handleDelete = async (row: NotificationItem) => {
-    if (!window.confirm(`Delete notification #${row.notification_id}? This cannot be undone.`)) return;
+    if (!(await confirmDialog({ title: `Delete message record #${row.notification_id}?`, message: "Only the record is removed. Reminders may be sent again to this person, because the system uses these records to avoid duplicates.", tone: "danger" }))) return;
     try {
       await notificationsApi.delete(row.notification_id);
       setSelectedIds((prev) => {
@@ -241,8 +242,7 @@ export function NotificationLogsTab() {
 
   const handleBulkDelete = async () => {
     if (selectedCount === 0) return;
-    const noun = selectedCount === 1 ? "notification" : "notifications";
-    if (!window.confirm(`Delete ${selectedCount} ${noun}? This cannot be undone.`)) return;
+    if (!(await confirmDialog({ title: `Delete ${selectedCount} message ${selectedCount === 1 ? "record" : "records"}?`, message: "Only the records are removed. Reminders may be sent again to these people, because the system uses these records to avoid duplicates.", tone: "danger" }))) return;
     setBulkDeleting(true);
     setError(null);
     try {
