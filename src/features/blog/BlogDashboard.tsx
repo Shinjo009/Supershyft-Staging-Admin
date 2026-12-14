@@ -3,6 +3,7 @@ import { confirmDialog } from "../../shared/ui/feedback";
 import { Link, useNavigate } from "react-router-dom";
 import { Loader2, Plus } from "lucide-react";
 import { HeaderActionButton, PageHeaderActions } from "../../layouts/PageHeaderActions";
+import { useAuth } from "../../contexts/AuthContext";
 import { usePermissions } from "../../contexts/PermissionContext";
 import { Modal } from "../../shared/ui/Modal";
 import { PortalMenu } from "../../shared/ui/PortalMenu";
@@ -102,9 +103,13 @@ function formatWhen(iso: string | null): string {
 
 export function BlogDashboard() {
   const navigate = useNavigate();
-  const { canEditTask } = usePermissions();
+  const { canEditTask, isFullAdmin } = usePermissions();
+  const { employeeRole } = useAuth();
   const mayEditPosts = canEditTask("blog", "posts");
   const mayEditCategories = canEditTask("blog", "categories");
+  // Partner authors get posts "edit" via role shortcut; only employees with Blog edit may manage authors.
+  const mayManageAuthors =
+    isFullAdmin || (employeeRole === "inferior_admin" && canEditTask("blog", "posts"));
   const [posts, setPosts] = useState<ListedPost[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [status, setStatus] = useState("all");
@@ -129,12 +134,16 @@ export function BlogDashboard() {
   const loadSeq = useRef(0);
 
   const loadAuthors = useCallback(async () => {
+    if (!mayManageAuthors) {
+      setAuthors([]);
+      return;
+    }
     try {
       setAuthors(await listAuthors());
     } catch {
       setAuthors([]);
     }
-  }, []);
+  }, [mayManageAuthors]);
 
   const load = useCallback(
     async (next: { status?: string; category?: string; query?: string; page?: number } = {}) => {
@@ -557,7 +566,7 @@ export function BlogDashboard() {
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-zinc-900">Authors</h2>
-            {mayEditPosts ? (
+            {mayManageAuthors ? (
               <button
                 type="button"
                 onClick={openAddAuthor}
@@ -582,7 +591,7 @@ export function BlogDashboard() {
                       {[author.email, author.phone].filter(Boolean).join(" · ") || "Author"}
                     </p>
                   </div>
-                  {mayEditPosts ? (
+                  {mayManageAuthors ? (
                     <button
                       type="button"
                       className="shrink-0 text-zinc-500 hover:text-zinc-900"

@@ -7,6 +7,7 @@ import { StoryRichEditor, type StoryRichEditorHandle } from "./kit/StoryRichEdit
 import { mediaUrl as resolveMedia, normalizePaint, type StoryBlock } from "./kit/lib/storyBlocks";
 import { PaintPicker } from "./kit/components/tiptap-ui/paint-picker/paint-picker";
 import { authStorage } from "../../lib/authStorage";
+import { useAuth } from "../../contexts/AuthContext";
 import { usePermissions } from "../../contexts/PermissionContext";
 import { usePageHeader } from "../../layouts/PageHeaderActions";
 import { Modal } from "../../shared/ui/Modal";
@@ -50,8 +51,12 @@ function parseFocusKeywords(focusKeyword: string | undefined): string[] {
 export function BlogEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { canEditTask } = usePermissions();
+  const { employeeRole } = useAuth();
+  const { canEditTask, isFullAdmin } = usePermissions();
   const mayEditPosts = canEditTask("blog", "posts");
+  // Partner authors write as themselves; only employees with Blog edit pick/assign authors.
+  const mayManageAuthors =
+    isFullAdmin || (employeeRole === "inferior_admin" && canEditTask("blog", "posts"));
   const headerConfig = useMemo(() => ({ title: "Write post", backTo: "/blog" }), []);
   usePageHeader(headerConfig);
   const editorRef = useRef<StoryRichEditorHandle>(null);
@@ -92,13 +97,13 @@ export function BlogEditor() {
 
   useEffect(() => {
     let cancel = false;
-    Promise.all([
-      listCategories(),
-      listAuthors().catch((err: unknown) => {
-        if (!cancel) setError(blogError(err) || "Could not load authors.");
-        return [] as BlogAuthor[];
-      }),
-    ])
+    const authorsPromise = mayManageAuthors
+      ? listAuthors().catch((err: unknown) => {
+          if (!cancel) setError(blogError(err) || "Could not load authors.");
+          return [] as BlogAuthor[];
+        })
+      : Promise.resolve([] as BlogAuthor[]);
+    Promise.all([listCategories(), authorsPromise])
       .then(async ([rows, authorRows]) => {
         if (cancel) return;
         setCategories(rows);
@@ -106,7 +111,7 @@ export function BlogEditor() {
         if (!id) {
           if (rows[0]) setCategoryId(String(rows[0].id));
           setAuthorId("");
-          setAuthorName("");
+          setAuthorName(authStorage.getProfile()?.name || "");
           return;
         }
         const post = await getPost(id);
@@ -137,7 +142,12 @@ export function BlogEditor() {
         );
         setPublishedAt(post.published_at ?? null);
         setSavedAvatar(
-          matched && post.avatar_url ? { authorId: String(matched.author_id), url: post.avatar_url } : null
+          post.avatar_url
+            ? {
+                authorId: matched ? String(matched.author_id) : String(post.author_id ?? ""),
+                url: post.avatar_url,
+              }
+            : null
         );
         setEditorKey(`post-${id}`);
         setPostId(id);
@@ -148,7 +158,7 @@ export function BlogEditor() {
     return () => {
       cancel = true;
     };
-  }, [id]);
+  }, [id, mayManageAuthors]);
 
   const uploadStoryImage = useCallback((file: File) => uploadBlogMedia(file), []);
   const uploadStoryVideo = useCallback((file: File) => uploadBlogMedia(file, "file"), []);
@@ -197,7 +207,7 @@ export function BlogEditor() {
       setDrawer(true);
       return;
     }
-    if (!authorId) {
+    if (mayManageAuthors && !authorId) {
       setSaveState("");
       setError("Choose an author.");
       setDrawer(true);
@@ -211,7 +221,7 @@ export function BlogEditor() {
       description: description.trim(),
       content,
       category_id: Number(categoryId),
-      author_id: Number(authorId),
+      ...(mayManageAuthors && authorId ? { author_id: Number(authorId) } : {}),
       thumbnail_url: thumbnailUrl,
       background_color: backgroundColor,
       background_image_url: backgroundImageUrl,
@@ -442,19 +452,28 @@ export function BlogEditor() {
               </label>
               <div>
                 <p className="text-sm font-medium text-zinc-700">Author</p>
-                <AuthorSearchPicker
-                  authors={authors}
-                  value={authorId}
-                  onChange={(nextId, author) => {
-                    setAuthorId(nextId);
-                    setAuthorName(author?.name || "");
-                  }}
-                />
-                {authors.length === 0 ? (
-                  <span className="mt-1 block text-xs text-zinc-500">
-                    No authors yet. Add partner authors from the Blog Dashboard, or grant employees Blog access.
-                  </span>
-                ) : null}
+                {mayManageAuthors ? (
+                  <>
+                    <AuthorSearchPicker
+                      authors={authors}
+                      value={authorId}
+                      onChange={(nextId, author) => {
+                        setAuthorId(nextId);
+                        setAuthorName(author?.name || "");
+                      }}
+                    />
+                    {authors.length === 0 ? (
+                      <span className="mt-1 block text-xs text-zinc-500">
+                        No authors yet. Add partner authors from the Blog Dashboard, or grant employees Blog
+                        access.
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="mt-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-800">
+                    {authorName || "You"}
+                  </p>
+                )}
               </div>
               <label className="block text-sm font-medium text-zinc-700">
                 Slug
