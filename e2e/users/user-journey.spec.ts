@@ -7,6 +7,8 @@ import {
   COMPLETED,
   UNSUPPORTED,
   NOTIFICATION_LOG,
+  BIOAI_ASSESSMENT,
+  BLOOD_ASSESSMENT,
 } from "../fixtures/userJourney";
 
 const row = (page: import("@playwright/test").Page, id: number) => page.getByTestId(`journey-engagement-${id}`);
@@ -21,9 +23,25 @@ test.describe("User Journey page", () => {
     await expect(page.getByTestId("journey-back")).toHaveText(/User details/);
     await expect(page.getByTestId("journey-user-line")).toHaveText(`Journey TestUser  ·  ******6151  ·  ${USER_ID}`);
     expect(journeyApi.calls.some((u) => u.includes(`/users/${USER_ID}/participant-journey/engagements`))).toBe(true);
-    // The old assessment tools are gone from this page.
-    await expect(page.getByText("Metsights profile ID")).toHaveCount(0);
-    await expect(page.getByTitle("Push questionnaire answers to MetSights")).toHaveCount(0);
+    expect(journeyApi.calls.some((u) => u.includes(`/users/${USER_ID}/participant-journey/page-bootstrap`))).toBe(true);
+    await expect(page.getByText("Metsights profile ID")).toBeVisible();
+  });
+
+  test("assessment detail shows under BioAI with consultation steps", async ({ page }) => {
+    const r = row(page, IN_PROGRESS.engagement_id);
+    const assessment = r.getByTestId(`assessment-detail-${IN_PROGRESS.engagement_id}`);
+    await expect(assessment).toBeVisible();
+    await expect(assessment.getByRole("heading", { name: "Assessment detail" })).toBeVisible();
+    await expect(assessment).toContainText(BIOAI_ASSESSMENT.package_display_name);
+    await expect(assessment).toContainText(`#${BIOAI_ASSESSMENT.assessment_instance_id}`);
+    await expect(assessment).not.toContainText(BLOOD_ASSESSMENT.package_display_name);
+
+    await assessment.getByRole("button", { name: "View" }).click();
+    const modal = page.getByRole("dialog");
+    await expect(modal.getByText("Assessment detail")).toBeVisible();
+    await expect(modal).toContainText(BIOAI_ASSESSMENT.package_display_name);
+    await expect(modal).toContainText("Height (cm)");
+    await expect(modal).toContainText("172");
   });
 
   test("one row per engagement with type, status tag, subtitle and journey status", async ({ page }) => {

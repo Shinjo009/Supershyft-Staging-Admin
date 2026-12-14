@@ -121,8 +121,82 @@ export const UNSUPPORTED = {
   journey: null,
 };
 
-async function fulfillJson(route: Route, data: unknown) {
-  await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data, meta: {} }) });
+/** Assessment instance for the open BioAI-with-consultation engagement. */
+export const BIOAI_ASSESSMENT = {
+  assessment_instance_id: 8801,
+  status: "active",
+  assigned_at: "2026-09-22T05:00:00+00:00",
+  completed_at: null,
+  metsights_record_id: "rec-bioai-1",
+  package_id: 41,
+  package_code: "BIOAI-PKG",
+  package_display_name: "BioAI Assessment Package",
+  assessment_type_code: "1",
+  engagement_id: IN_PROGRESS.engagement_id,
+  engagement_name: IN_PROGRESS.engagement_name,
+  engagement_code: IN_PROGRESS.engagement_code,
+  has_blood_report_url: false,
+  has_bio_ai_report_url: false,
+  bio_ai_report_available: false,
+  has_fitprint_report_url: false,
+  category_progress: [
+    {
+      category_id: 1,
+      display_name: "Anthropometry",
+      category_key: "physical-measurement",
+      category_of: "metsights",
+      status: "complete",
+      is_submitted: true,
+      has_responses: true,
+      completed_at: "2026-09-22T06:00:00+00:00",
+      unanswered: [],
+    },
+  ],
+  questionnaire: { response_count: 4, categories_touched: 1 },
+};
+
+/** Assessment instance for the completed blood-test engagement. */
+export const BLOOD_ASSESSMENT = {
+  assessment_instance_id: 8802,
+  status: "completed",
+  assigned_at: "2026-08-02T06:00:00+00:00",
+  completed_at: "2026-08-05T06:00:00+00:00",
+  metsights_record_id: null,
+  package_id: 42,
+  package_code: "BLOOD-PKG",
+  package_display_name: "Blood Assessment Package",
+  assessment_type_code: "2",
+  engagement_id: COMPLETED.engagement_id,
+  engagement_name: COMPLETED.engagement_name,
+  engagement_code: COMPLETED.engagement_code,
+  has_blood_report_url: true,
+  has_bio_ai_report_url: false,
+  bio_ai_report_available: false,
+  has_fitprint_report_url: false,
+  category_progress: [],
+  questionnaire: { response_count: 0, categories_touched: 0 },
+};
+
+async function fulfillJson(route: Route, data: unknown, meta: Record<string, unknown> = {}) {
+  await route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ data, meta }),
+  });
+}
+
+function journeyUser(id: number) {
+  return {
+    user_id: id,
+    first_name: "Journey",
+    last_name: "TestUser",
+    phone: "******6151",
+    metsights_profile_id: "profile-uuid-e2e",
+  };
+}
+
+function assessmentInstances(id: number) {
+  return id === EMPTY_USER_ID ? [] : [BIOAI_ASSESSMENT, BLOOD_ASSESSMENT];
 }
 
 export async function mockUserJourneyApis(page: Page) {
@@ -132,16 +206,76 @@ export async function mockUserJourneyApis(page: Page) {
     const method = route.request().method();
     if (method === "OPTIONS") return route.fulfill({ status: 204 });
     if (url.includes("/employees/auth/me")) {
-      return fulfillJson(route, { employee_id: 9001, name: "E2E Admin", role: "admin", permissions: null, pending_task_count: 0 });
+      return fulfillJson(route, {
+        employee_id: 9001,
+        name: "E2E Admin",
+        role: "admin",
+        permissions: null,
+        pending_task_count: 0,
+      });
     }
-    const m = url.match(/\/users\/(\d+)\/participant-journey\/engagements/);
-    if (m) {
+    const engagementsMatch = url.match(/\/users\/(\d+)\/participant-journey\/engagements/);
+    if (engagementsMatch) {
       calls.push(url);
-      const id = Number(m[1]);
+      const id = Number(engagementsMatch[1]);
       return fulfillJson(route, {
         user_id: id,
-        user: { user_id: id, first_name: "Journey", last_name: "TestUser", phone: "******6151" },
+        user: journeyUser(id),
         engagements: id === EMPTY_USER_ID ? [] : [IN_PROGRESS, COMPLETED, UNSUPPORTED],
+      });
+    }
+    const bootstrapMatch = url.match(/\/users\/(\d+)\/participant-journey\/page-bootstrap/);
+    if (bootstrapMatch) {
+      calls.push(url);
+      const id = Number(bootstrapMatch[1]);
+      const instances = assessmentInstances(id);
+      return fulfillJson(
+        route,
+        { user: journeyUser(id), journey: { instances } },
+        { page: 1, limit: 100, total: instances.length },
+      );
+    }
+    const detailMatch = url.match(/\/users\/(\d+)\/participant-journey\/(\d+)(?:\?|$)/);
+    if (detailMatch) {
+      calls.push(url);
+      const instanceId = Number(detailMatch[2]);
+      const row =
+        assessmentInstances(Number(detailMatch[1])).find((i) => i.assessment_instance_id === instanceId) ??
+        BIOAI_ASSESSMENT;
+      return fulfillJson(route, {
+        assessment_instance_id: row.assessment_instance_id,
+        user_id: Number(detailMatch[1]),
+        status: row.status,
+        assigned_at: row.assigned_at,
+        completed_at: row.completed_at,
+        package: {
+          package_id: row.package_id,
+          package_code: row.package_code,
+          package_display_name: row.package_display_name,
+        },
+        engagement: {
+          engagement_id: row.engagement_id,
+          engagement_name: row.engagement_name,
+          engagement_code: row.engagement_code,
+        },
+        category_progress: row.category_progress,
+        categories: [
+          {
+            category_id: 1,
+            display_name: "Anthropometry",
+            category_key: "physical-measurement",
+            questions: [
+              {
+                question_id: 101,
+                question_text: "Height (cm)",
+                question_type: "number",
+                question_key: "height",
+                answer: 172,
+                answer_state: "submitted",
+              },
+            ],
+          },
+        ],
       });
     }
     if (url.includes("/api/") || url.includes(":8000/")) return fulfillJson(route, {});
