@@ -81,6 +81,13 @@ import { TableBackspace } from './components/tiptap-extension/table-backspace-ex
 import { SectionButton } from './components/tiptap-ui/section-button/section-button'
 import { FaqButton } from './components/tiptap-ui/faq-button/faq-button'
 import { StoryFaq } from './components/tiptap-extension/faq-node-extension'
+import { HeadingToc } from './components/tiptap-extension/heading-toc-extension'
+import { StoryToc } from './components/tiptap-extension/story-toc-extension'
+import { StoryBanner } from './components/tiptap-extension/story-banner-extension'
+import { TocButton } from './components/tiptap-ui/toc-button/toc-button'
+import { BannerButton } from './components/tiptap-ui/banner-button/banner-button'
+import { HeadingTocButton } from './components/tiptap-ui/heading-toc-button/heading-toc-button'
+import { EditorTocSidebar } from './components/tiptap-ui/editor-toc-sidebar/editor-toc-sidebar'
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
@@ -168,6 +175,7 @@ function MainToolbarContent({
       <ToolbarSeparator />
       <ToolbarGroup>
         <HeadingDropdownMenu modal={false} levels={[1, 2, 3, 4]} />
+        <HeadingTocButton />
         <ListDropdownMenu modal={false} types={['bulletList', 'orderedList', 'taskList']} />
         <BlockquoteButton />
         <CodeBlockButton />
@@ -213,6 +221,8 @@ function MainToolbarContent({
       <ToolbarSeparator />
       <ToolbarGroup>
         <FaqButton />
+        <TocButton />
+        <BannerButton onError={onUploadError} />
       </ToolbarGroup>
       <Spacer />
       {isMobile ? <ToolbarSeparator /> : null}
@@ -299,8 +309,11 @@ export const StoryRichEditor = forwardRef<StoryRichEditorHandle, Props>(function
       FontFamily,
       FontWeight,
       StoryColor,
-      StorySection,
+      StorySection.configure({ upload: (file) => uploadImage(file) }),
       StoryFaq,
+      HeadingToc,
+      StoryToc,
+      StoryBanner.configure({ upload: (file) => uploadImage(file) }),
       NodeBackground,
       Superscript,
       Subscript,
@@ -391,9 +404,13 @@ export const StoryRichEditor = forwardRef<StoryRichEditorHandle, Props>(function
         />
 
         <div className="story-scroll">
-          <div className="story-page" style={pageBackgroundStyle(pageBackground, pageBackgroundImage)}>
-            {header ? <div className="story-page-header">{header}</div> : null}
-            <EditorContent editor={editor} role="presentation" className="simple-editor-content" />
+          {/* The writing area uses the full width; with a contents block, the contents sit beside it. */}
+          <div className="story-layout">
+            <div className="story-page" style={pageBackgroundStyle(pageBackground, pageBackgroundImage)}>
+              {header ? <div className="story-page-header">{header}</div> : null}
+              <EditorContent editor={editor} role="presentation" className="simple-editor-content" />
+            </div>
+            <EditorTocSidebar editor={editor} />
           </div>
         </div>
       </EditorContext.Provider>

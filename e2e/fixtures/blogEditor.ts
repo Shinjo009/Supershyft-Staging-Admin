@@ -65,6 +65,13 @@ export async function mockBlogEditorApis(page: Page) {
       return;
     }
 
+    if (method === "GET" && /\/blog\/authors(\?|$)/.test(url)) {
+      await fulfillJson(route, {
+        authors: [{ author_id: 1, partner_id: 1, name: "E2E Admin", phone: null, email: null, status: "active" }],
+      });
+      return;
+    }
+
     if (method === "GET" && url.includes("/blog/categories")) {
       await fulfillJson(route, { categories: CATEGORIES });
       return;

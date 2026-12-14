@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toHeaderSection } from "./kit/lib/storyHeader";
 import { Link, useParams } from "react-router-dom";
 import { BlogArticleBody, DevicePreviewFrame } from "./DevicePreviewFrame";
 import { blogError, getPost, type PostDetail } from "./blogApi";
@@ -35,7 +36,7 @@ export function BlogPreview() {
   }, [id]);
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] min-h-0 min-w-0 flex-col overflow-hidden sm:-m-6">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {loading ? <p className="p-4 text-sm text-zinc-500">Loading…</p> : null}
       {!loading && error ? <p className="p-4 text-sm text-red-600">{error}</p> : null}
 
@@ -58,7 +59,10 @@ export function BlogPreview() {
             content={post.content || []}
             backgroundColor={post.background_color}
             backgroundImageUrl={post.background_image_url}
+            headerSection={toHeaderSection(post.header_section)}
             authorName={post.author_name}
+            avatarUrl={post.avatar_url}
+            category={post.category}
             readTime={post.read_time}
             publishedAt={post.published_at}
           />

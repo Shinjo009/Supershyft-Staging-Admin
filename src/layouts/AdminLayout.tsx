@@ -152,6 +152,9 @@ function AdminLayoutView() {
   const pageBackTo = pageTitleOverride?.backTo;
   const isDashboard = location.pathname === "/";
   const isBlogWriter = location.pathname.startsWith("/blog/editor");
+  // View Blog keeps the menu, but like the editor the screen itself never scrolls: only the post does.
+  const isBlogView = location.pathname.startsWith("/blog/view");
+  const fitsScreen = isBlogWriter || isBlogView;
 
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -431,7 +434,7 @@ function AdminLayoutView() {
 
         <main
           className={
-            isBlogWriter
+            fitsScreen
               ? "flex-1 min-h-0 min-w-0 flex flex-col p-0 overflow-hidden"
               : "flex-1 min-h-0 min-w-0 p-4 sm:p-6 overflow-auto"
           }

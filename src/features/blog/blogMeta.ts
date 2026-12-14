@@ -66,3 +66,15 @@ export function formatPublishedDate(value: string | null | undefined): string {
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+/** Date as the website shows it on a post (SupershyftNew formatBlogDate), e.g. "Nov 24, 2026". */
+export function formatSiteDate(value: string | null | undefined): string {
+  if (!value?.trim()) return "";
+  const normalized = value.trim().replace(" ", "T");
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) {
+    const ymd = value.trim().slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : "";
+  }
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}

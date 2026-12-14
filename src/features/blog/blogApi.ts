@@ -1,4 +1,5 @@
 import { api, getApiError } from "../../lib/api";
+import type { HeaderSectionPayload } from "./kit/lib/storyHeader";
 import type { StoryBlock } from "./kit/lib/storyBlocks";
 
 export type ListedPost = {
@@ -45,9 +46,14 @@ export type PostDetail = {
   thumbnail_url: string | null;
   background_color?: string | null;
   background_image_url?: string | null;
+  /** Coloured title area with an optional side image (see kit/lib/storyHeader.ts). */
+  header_section?: HeaderSectionPayload | null;
   content: StoryBlock[];
+  /** Table of contents entries from the API (empty when the post has no contents block). */
+  toc?: Array<{ id: string; label: string; level: 1 | 2 }>;
   author_name?: string;
   read_time?: number;
+  avatar_url?: string | null;
   published_at?: string | null;
 };
 
@@ -145,6 +151,7 @@ export async function savePost(
     thumbnail_url: string;
     background_color?: string | null;
     background_image_url?: string | null;
+    header_section?: HeaderSectionPayload | null;
     focus_keyword: string | string[];
     status: "draft" | "published";
   }

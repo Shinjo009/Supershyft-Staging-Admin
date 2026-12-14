@@ -1,7 +1,15 @@
+import { useMemo, useRef } from "react";
 import { BlockView } from "./BlockView";
-import { formatPublishedDate } from "./blogMeta";
+import { BlogBanner } from "./BlogBanner";
+import { TocSidebar } from "./BlogToc";
+import { ArticleTocContext, useActiveHeading, type ArticleToc } from "./blogTocContext";
+import { bannerFromBlock } from "./kit/lib/storyBanner";
+import { assignHeadingAnchors, buildToc, findTocBlock, tocTitle } from "./kit/lib/storyToc";
+import { formatSiteDate } from "./blogMeta";
 import { pageBackgroundStyle } from "./pageBackgroundStyle";
-import type { StoryBlock } from "./kit/lib/storyBlocks";
+import { mediaUrl, type StoryBlock } from "./kit/lib/storyBlocks";
+import { titleSectionClass, titleSectionStyle, type HeaderSection } from "./kit/lib/storyHeader";
+import "./siteArticle.css";
 
 export type { DeviceMode } from "../../shared/ui/DevicePreviewFrame";
 export { DevicePreviewFrame } from "../../shared/ui/DevicePreviewFrame";
@@ -12,51 +20,100 @@ type ArticleProps = {
   content: StoryBlock[];
   backgroundColor?: string | null;
   backgroundImageUrl?: string | null;
+  /** Coloured, full-width title area with an optional side image. */
+  headerSection?: HeaderSection | null;
   authorName?: string | null;
+  /** Author photo, shown beside the name like on the website. */
+  avatarUrl?: string | null;
+  /** Category name, shown above the title like on the website. */
+  category?: string | null;
   readTime?: number | null;
   publishedAt?: string | null;
 };
 
+/**
+ * A post as www.supershyft.com/blog/<slug> shows it (SupershyftNew BlogPostPage + BlogArticle),
+ * plus the table of contents and banners. Used by View Blog and the editor preview.
+ */
 export function BlogArticleBody({
   title,
   description,
   content,
   backgroundColor,
   backgroundImageUrl,
+  headerSection = null,
   authorName,
+  avatarUrl,
+  category,
   readTime,
   publishedAt,
 }: ArticleProps) {
   const bg = pageBackgroundStyle(backgroundColor, backgroundImageUrl);
   const mins = Math.max(1, Number(readTime) || 1);
-  const dateLabel = formatPublishedDate(publishedAt);
-  const showByline = Boolean(authorName?.trim()) || readTime != null || Boolean(dateLabel);
+  const date = formatSiteDate(publishedAt);
+  const avatar = mediaUrl(avatarUrl || "") || "";
+  const headerImage = headerSection?.image ? mediaUrl(headerSection.image.src) : null;
+
+  // Headings get link names (same rule as the API), so contents links work in unsaved previews too.
+  const blocks = useMemo(() => assignHeadingAnchors(content || []), [content]);
+  const entries = useMemo(() => buildToc(blocks), [blocks]);
+  const tocHeading = tocTitle(findTocBlock(blocks));
+  const topBanner = useMemo(() => {
+    const block = blocks.find((item) => item?.tag === "banner" && item.attributes?.placement === "top");
+    const banner = block ? bannerFromBlock(block) : null;
+    return banner?.heading.trim() ? banner : null;
+  }, [blocks]);
+
+  const shellRef = useRef<HTMLDivElement>(null);
+  const ids = useMemo(() => entries.map((entry) => entry.id), [entries]);
+  const activeId = useActiveHeading(ids, shellRef);
+  const toc: ArticleToc | null = entries.length ? { title: tocHeading, entries, activeId } : null;
 
   return (
-    <div className="min-h-full bg-white p-4 sm:p-6">
-      <article
-        className="mx-auto w-full max-w-[960px] space-y-5 p-4 text-zinc-900 sm:p-6"
-        style={bg || { backgroundColor: "#ffffff" }}
-      >
-        <h1 className="text-3xl font-semibold text-zinc-900">{title || "Untitled"}</h1>
-        {showByline ? (
-          <div className="space-y-1">
-            {authorName?.trim() ? (
-              <p className="text-base font-semibold text-zinc-800">{authorName.trim()}</p>
-            ) : null}
-            <p className="text-sm text-zinc-500">
-              {mins} mins read
-              {dateLabel ? ` • ${dateLabel}` : ""}
-            </p>
+    <div ref={shellRef} className="blog-article-shell site-blog" style={bg || { backgroundColor: "#ffffff" }}>
+      <ArticleTocContext.Provider value={toc}>
+        <div className="site-container">
+          <div className={`blog-article-layout${toc ? " has-toc" : ""}`}>
+            <article className="blog-article blog-article-main">
+              <header
+                className={`blog-article-header ${titleSectionClass(headerSection, "blog-title-section")}`}
+                style={titleSectionStyle(headerSection)}
+                data-testid="blog-title-section"
+              >
+                <div className="blog-title-section-text">
+                {category?.trim() ? <p className="blog-article-kicker">{category.trim()}</p> : null}
+                <h1 className="blog-article-title">{title || "Untitled"}</h1>
+                {description ? <p className="blog-article-dek">{description}</p> : null}
+                <div className="blog-byline">
+                  {avatar ? <img className="blog-avatar" src={avatar} alt="" /> : null}
+                  <div>
+                    {authorName?.trim() ? <p className="blog-byline-name">{authorName.trim()}</p> : null}
+                    <p className="blog-byline-meta">
+                      {mins} min read
+                      {date ? ` · ${date}` : ""}
+                    </p>
+                  </div>
+                </div>
+                {/* Like the website: the top banner sits inside the title section when there is one. */}
+                {headerSection && topBanner ? <BlogBanner banner={topBanner} /> : null}
+                </div>
+                {headerImage ? (
+                  <figure className="blog-title-section-media">
+                    <img src={headerImage} alt={headerSection?.image?.alt || ""} />
+                  </figure>
+                ) : null}
+              </header>
+              {!headerSection && topBanner ? <BlogBanner banner={topBanner} /> : null}
+              <div className="blog-article-body">
+                {blocks.map((block, index) => (
+                  <BlockView key={index} block={block} />
+                ))}
+              </div>
+            </article>
+            {toc ? <TocSidebar toc={toc} /> : null}
           </div>
-        ) : null}
-        {description ? <p className="text-lg text-zinc-600">{description}</p> : null}
-        <div className="space-y-4">
-          {(content || []).map((block, index) => (
-            <BlockView key={index} block={block} />
-          ))}
         </div>
-      </article>
+      </ArticleTocContext.Provider>
     </div>
   );
 }

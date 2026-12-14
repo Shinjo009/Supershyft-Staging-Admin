@@ -271,6 +271,9 @@ export type StoryAttributes = {
   style?: {
     textAlign?: TextAlign
     backgroundColor?: string
+    /** Banner button colours. */
+    buttonColor?: string
+    buttonTextColor?: string
   } & CtaStyle
   src?: string
   alt?: string
@@ -278,6 +281,28 @@ export type StoryAttributes = {
   listType?: 'task'
   href?: string
   target?: string
+  /** Headings: link name used by the table of contents (#anchor). */
+  anchor?: string
+  /** Headings: shorter text shown in the table of contents. */
+  tocLabel?: string
+  /** Headings: leave out of the table of contents. */
+  tocHidden?: boolean
+  /** Table of contents: 1 = main headings (H1/H2), 2 = also sub-headings (H3). */
+  depth?: number
+  /** Banner fields (see storyBanner.ts). */
+  placement?: 'top' | 'inline'
+  layout?: 'strip' | 'card'
+  label?: string
+  heading?: string
+  text?: string
+  points?: string[]
+  image?: { src: string; alt?: string }
+  button?: { text: string; href: string }
+  /** Section side image: which side, and its share of the width (30, 40 or 50 %). */
+  imagePosition?: 'left' | 'right'
+  imageWidth?: number
+  /** Section: background spans the whole page width (text stays in the column). */
+  fullWidth?: boolean
 }
 
 export const FAQ_DEFAULT_HEADING = 'Frequently Asked Questions'
@@ -361,6 +386,23 @@ export function blockAlign(block: StoryBlock | null | undefined): TextAlign | un
 
 export function sectionBackground(block: StoryBlock | null | undefined): string | undefined {
   return block?.attributes?.style?.backgroundColor
+}
+
+/** Side image of a section (null when the section has none). */
+export function sectionImage(
+  block: StoryBlock | null | undefined,
+): { src: string; alt: string; position: 'left' | 'right'; width: number } | null {
+  if (block?.tag !== 'section') return null
+  const attrs = block.attributes
+  const src = String(attrs?.image?.src || '').trim()
+  if (!src) return null
+  const width = Number(attrs?.imageWidth)
+  return {
+    src,
+    alt: String(attrs?.image?.alt || ''),
+    position: attrs?.imagePosition === 'right' ? 'right' : 'left',
+    width: [30, 40, 50].includes(width) ? width : 40,
+  }
 }
 
 export function mediaSrc(block: StoryBlock | null | undefined): string {
@@ -872,7 +914,17 @@ export function blockToHtml(block: StoryBlock): string {
     const bg = normalizePaint(sectionBackground(block)) || '#EFF6FF'
     const inner = sectionChildren(block).map((child) => blockToHtml(child)).join('')
     const style = isGradientPaint(bg) ? `background-image:${bg}` : `background-color:${bg}`
-    return `<div data-type="section" data-background-color="${bg}" style="${style}">${inner}</div>`
+    const image = sectionImage(block)
+    const full = block.attributes?.fullWidth === true ? ' data-full-width="true"' : ''
+    if (!image) return `<div data-type="section" data-background-color="${bg}"${full} style="${style}">${inner}</div>`
+    const src = escapeHtml(image.src)
+    const alt = escapeHtml(image.alt)
+    return (
+      `<div data-type="section" data-background-color="${bg}" data-image-src="${src}" data-image-alt="${alt}"` +
+      ` data-image-position="${image.position}" data-image-width="${image.width}"${full} style="${style}">` +
+      `<figure class="story-section-media"><img src="${src}" alt="${alt}"></figure>` +
+      `<div class="story-section-body">${inner}</div></div>`
+    )
   }
   if (tag === 'p') return `<p>${richToHtml(blockText(block), block.marks)}</p>`
   if (/^h[1-6]$/.test(tag)) {

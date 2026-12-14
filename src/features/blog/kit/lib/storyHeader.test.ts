@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { headerSectionPayload, paintIsDark, titleSectionClass, toHeaderSection } from './storyHeader'
+
+describe('title section', () => {
+  it('reads and writes the API shape with any colour', () => {
+    const header = toHeaderSection({
+      style: { backgroundColor: '#1E3A8A' },
+      image: { src: '/blog/uploads/hero.png', alt: 'Hero' },
+      imagePosition: 'left',
+      imageWidth: 40,
+    })
+    expect(header).toEqual({
+      backgroundColor: '#1e3a8a',
+      image: { src: '/blog/uploads/hero.png', alt: 'Hero' },
+      imagePosition: 'left',
+      imageWidth: 40,
+    })
+    expect(headerSectionPayload(header)).toEqual({
+      style: { backgroundColor: '#1e3a8a' },
+      image: { src: '/blog/uploads/hero.png', alt: 'Hero' },
+      imagePosition: 'left',
+      imageWidth: 40,
+    })
+  })
+
+  it('turned off is null, and no image leaves image fields out', () => {
+    expect(toHeaderSection(null)).toBeNull()
+    expect(headerSectionPayload(null)).toBeNull()
+    const plain = toHeaderSection({ style: { backgroundColor: '#fff' } })
+    expect(headerSectionPayload(plain)).toEqual({ style: { backgroundColor: '#ffffff' } })
+  })
+
+  it('uses light text on dark colours', () => {
+    expect(paintIsDark('#111827')).toBe(true)
+    expect(paintIsDark('#F8F5EE')).toBe(false)
+    expect(paintIsDark('linear-gradient(90deg, #0b2c2a, #ffffff)')).toBe(true)
+    const header = toHeaderSection({ style: { backgroundColor: '#111827' }, image: { src: '/a.png' } })
+    expect(titleSectionClass(header)).toContain('writer-title-section--dark')
+    expect(titleSectionClass(header)).toContain('writer-title-section--image-right')
+  })
+})

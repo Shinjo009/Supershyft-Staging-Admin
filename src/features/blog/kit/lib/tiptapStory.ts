@@ -32,20 +32,29 @@ import {
   safeHref,
   sectionBackground,
   sectionChildren,
+  sectionImage,
   withAlign,
   type CtaAlignment,
   type Mark,
   type RichCell,
+  type StoryAttributes,
   type StoryBlock,
   type TextAlign,
 } from './storyBlocks'
-import { normalizeSectionHex, SECTION_DEFAULT_BG } from '../components/tiptap-extension/section-node-extension'
+import {
+  normalizeSectionHex,
+  SECTION_DEFAULT_BG,
+  sectionImagePosition,
+  sectionImageWidth,
+} from '../components/tiptap-extension/section-node-extension'
 import {
   newFaqItemId,
   parseFaqItems,
   serializeFaqItems,
   type FaqItemAttr,
 } from '../components/tiptap-extension/faq-types'
+import { cleanAnchor, HEADING_TOC_LABEL_MAX, TOC_DEFAULT_TITLE, tocDepth, tocTitle } from './storyToc'
+import { bannerToBlock, parseBanner, serializeBanner, toBannerData } from './storyBanner'
 
 type InlineMark = { type: string; attrs?: Record<string, unknown> }
 
@@ -158,10 +167,22 @@ function blockToNodes(block: StoryBlock): JSONContent[] {
         child?.tag === 'section' ? [] : blockToNodes(child),
       )
       const backgroundColor = normalizeSectionHex(sectionBackground(block)) || SECTION_DEFAULT_BG
+      const image = sectionImage(block)
       return [
         {
           type: 'section',
-          attrs: { backgroundColor },
+          attrs: {
+            backgroundColor,
+            fullWidth: block.attributes?.fullWidth === true,
+            ...(image
+              ? {
+                  imageSrc: image.src,
+                  imageAlt: image.alt,
+                  imagePosition: image.position,
+                  imageWidth: image.width,
+                }
+              : {}),
+          },
           content: children.length ? children : [{ type: 'paragraph' }],
         },
       ]
@@ -178,6 +199,11 @@ function blockToNodes(block: StoryBlock): JSONContent[] {
       const attrs: Record<string, unknown> = { level }
       const align = blockAlign(block)
       if (align) attrs.textAlign = align
+      const anchor = cleanAnchor(block.attributes?.anchor)
+      if (anchor) attrs.anchor = anchor
+      const tocLabel = String(block.attributes?.tocLabel || '').trim()
+      if (tocLabel) attrs.tocLabel = tocLabel
+      if (block.attributes?.tocHidden === true) attrs.tocHidden = true
       return [{ type: 'heading', attrs, content: inlineNodes(packCell(blockText(block), block.marks || [])) }]
     }
     case 'blockquote':
@@ -268,6 +294,12 @@ function blockToNodes(block: StoryBlock): JSONContent[] {
         }))
       if (!items.length) return []
       return [{ type: 'storyFaq', attrs: { heading, itemsJson: serializeFaqItems(items) } }]
+    }
+    case 'toc':
+      return [{ type: 'storyToc', attrs: { title: tocTitle(block), depth: tocDepth(block.attributes?.depth) } }]
+    case 'banner': {
+      const data = toBannerData(block.attributes)
+      return data.heading.trim() ? [{ type: 'storyBanner', attrs: { bannerJson: serializeBanner(data) } }] : []
     }
     case 'a': {
       if (!isCtaButton(block)) return []
@@ -420,7 +452,15 @@ function nodeToBlocks(node: JSONContent): StoryBlock[] {
       )
       if (!children.length) return []
       const backgroundColor = normalizeSectionHex(String(node.attrs?.backgroundColor || '')) || SECTION_DEFAULT_BG
-      return [{ tag: 'section', attributes: { style: { backgroundColor } }, content: children }]
+      const attributes: StoryAttributes = { style: { backgroundColor } }
+      if (node.attrs?.fullWidth === true) attributes.fullWidth = true
+      const imageSrc = String(node.attrs?.imageSrc || '').trim()
+      if (imageSrc) {
+        attributes.image = { src: imageSrc, alt: String(node.attrs?.imageAlt || '').trim() }
+        attributes.imagePosition = sectionImagePosition(node.attrs?.imagePosition)
+        attributes.imageWidth = sectionImageWidth(node.attrs?.imageWidth)
+      }
+      return [{ tag: 'section', attributes, content: children }]
     }
     case 'paragraph': {
       const block = textBlock('p', readInline(node.content), alignOf(node.attrs?.textAlign))
@@ -429,7 +469,17 @@ function nodeToBlocks(node: JSONContent): StoryBlock[] {
     case 'heading': {
       const level = Math.min(6, Math.max(1, Number(node.attrs?.level) || 2))
       const block = textBlock(`h${level}`, readInline(node.content), alignOf(node.attrs?.textAlign))
-      return block ? [block] : []
+      if (!block) return []
+      const anchor = cleanAnchor(node.attrs?.anchor)
+      const tocLabel = String(node.attrs?.tocLabel || '').trim().slice(0, HEADING_TOC_LABEL_MAX)
+      const tocHidden = node.attrs?.tocHidden === true
+      if (anchor || tocLabel || tocHidden) {
+        block.attributes = { ...(block.attributes || {}) }
+        if (anchor) block.attributes.anchor = anchor
+        if (tocLabel) block.attributes.tocLabel = tocLabel
+        if (tocHidden) block.attributes.tocHidden = true
+      }
+      return [block]
     }
     case 'blockquote': {
       const first = (node.content || [])[0]
@@ -506,6 +556,14 @@ function nodeToBlocks(node: JSONContent): StoryBlock[] {
         .filter((item) => item.text && item.answer.text)
       if (!items.length) return []
       return [{ tag: 'faq', text: heading, items }]
+    }
+    case 'storyToc': {
+      const title = String(node.attrs?.title || '').trim() || TOC_DEFAULT_TITLE
+      return [{ tag: 'toc', text: title, attributes: { depth: tocDepth(node.attrs?.depth) } }]
+    }
+    case 'storyBanner': {
+      const data = parseBanner(node.attrs?.bannerJson)
+      return data.heading.trim() ? [bannerToBlock(data)] : []
     }
     case 'storyCta': {
       const text = String(node.attrs?.text || '').trim()

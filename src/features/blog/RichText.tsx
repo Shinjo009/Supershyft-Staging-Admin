@@ -31,7 +31,7 @@ function wrapPiece(node: ReactNode, marks: Mark[], key: string): ReactNode {
   ).forEach((kind) => {
     const mark = marks.find((item) => item.type === kind);
     if (!mark) return;
-    if (kind === "code") piece = <code key={`${key}-code`} className="rounded bg-zinc-100 px-1 text-[0.9em]">{piece}</code>;
+    if (kind === "code") piece = <code key={`${key}-code`} className="blog-inline-code">{piece}</code>;
     else if (kind === "subscript") piece = <sub key={`${key}-sub`}>{piece}</sub>;
     else if (kind === "superscript") piece = <sup key={`${key}-sup`}>{piece}</sup>;
     else if (kind === "strike") piece = <s key={`${key}-s`}>{piece}</s>;
@@ -39,7 +39,7 @@ function wrapPiece(node: ReactNode, marks: Mark[], key: string): ReactNode {
     else if (kind === "highlight") {
       const background = HIGHLIGHTS[mark.value || ""] || HIGHLIGHTS.yellow;
       piece = (
-        <mark key={`${key}-mark`} style={{ background, color: "#18181b", borderRadius: 3, padding: "0 2px" }}>
+        <mark key={`${key}-mark`} className="blog-mark" style={{ background }}>
           {piece}
         </mark>
       );
@@ -61,7 +61,7 @@ function wrapPiece(node: ReactNode, marks: Mark[], key: string): ReactNode {
       const href = safeHref(mark.href);
       if (href) {
         piece = (
-          <a key={`${key}-link`} className="text-sky-700 underline" href={href} rel="noopener noreferrer">
+          <a key={`${key}-link`} className="blog-inline-link" href={href} rel="noopener noreferrer" target="_blank">
             {piece}
           </a>
         );

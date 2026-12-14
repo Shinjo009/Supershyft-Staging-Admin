@@ -56,12 +56,29 @@ export function DevicePreviewFrame({
         </div>
         {toolbarExtra}
       </div>
-      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-zinc-100 p-4 sm:p-6">
+      {/* Desktop is a browser window: the page fills the whole area, edge to edge. */}
+      <div
+        className={`flex min-h-0 flex-1 justify-center overflow-auto ${
+          mode === "web" ? "bg-white" : "bg-zinc-100 p-4 sm:p-6"
+        }`}
+      >
         <div
-          className="flex min-h-[28rem] w-full max-w-full flex-col overflow-hidden rounded-xl border border-zinc-300 bg-white shadow-sm"
-          style={{ width: Math.min(width, 1280), maxWidth: "100%" }}
+          className={
+            mode === "web"
+              ? "flex w-full flex-col overflow-hidden bg-white"
+              : "flex min-h-[28rem] w-full max-w-full flex-col overflow-hidden rounded-xl border border-zinc-300 bg-white shadow-sm"
+          }
+          // A phone or tablet frame is the device width plus its 1px borders on each side.
+          style={mode === "web" ? undefined : { width: width + 2, maxWidth: "100%" }}
         >
-          <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+          <div
+            className={`min-h-0 flex-1 overflow-auto overscroll-contain ${
+              // Phones and tablets use overlay scrollbars that take no width; a desktop browser does not.
+              mode === "web" ? "" : "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            }`}
+          >
+            {children}
+          </div>
         </div>
       </div>
     </div>

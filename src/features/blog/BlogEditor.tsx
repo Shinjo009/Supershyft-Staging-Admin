@@ -11,6 +11,14 @@ import { usePermissions } from "../../contexts/PermissionContext";
 import { usePageHeader } from "../../layouts/PageHeaderActions";
 import { Modal } from "../../shared/ui/Modal";
 import { AuthorSearchPicker } from "./AuthorSearchPicker";
+import { TitleSectionControl } from "./TitleSectionControl";
+import {
+  headerSectionPayload,
+  titleSectionClass,
+  titleSectionStyle,
+  toHeaderSection,
+  type HeaderSection,
+} from "./kit/lib/storyHeader";
 import {
   blogError,
   getPost,
@@ -61,6 +69,7 @@ export function BlogEditor() {
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [backgroundColor, setBackgroundColor] = useState<string | null>(null);
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
+  const [headerSection, setHeaderSection] = useState<HeaderSection | null>(null);
   const [initialContent, setInitialContent] = useState<StoryBlock[]>([]);
   const [editorKey, setEditorKey] = useState("new");
   const [drawer, setDrawer] = useState(false);
@@ -71,6 +80,8 @@ export function BlogEditor() {
   const [previewContent, setPreviewContent] = useState<StoryBlock[]>([]);
   const [authorName, setAuthorName] = useState(() => authStorage.getProfile()?.name || "");
   const [publishedAt, setPublishedAt] = useState<string | null>(null);
+  // Author photo of the saved post (the author list has none); shown while that author is selected.
+  const [savedAvatar, setSavedAvatar] = useState<{ authorId: string; url: string } | null>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
@@ -119,11 +130,15 @@ export function BlogEditor() {
         setThumbnailUrl(post.thumbnail_url || "");
         setBackgroundColor(normalizePaint(post.background_color) || post.background_color || null);
         setBackgroundImageUrl(post.background_image_url || null);
+        setHeaderSection(toHeaderSection(post.header_section));
         setInitialContent(post.content || []);
         setAuthorName(
           matched?.name || post.author_name?.trim() || authStorage.getProfile()?.name || ""
         );
         setPublishedAt(post.published_at ?? null);
+        setSavedAvatar(
+          matched && post.avatar_url ? { authorId: String(matched.author_id), url: post.avatar_url } : null
+        );
         setEditorKey(`post-${id}`);
         setPostId(id);
       })
@@ -200,6 +215,7 @@ export function BlogEditor() {
       thumbnail_url: thumbnailUrl,
       background_color: backgroundColor,
       background_image_url: backgroundImageUrl,
+      header_section: headerSectionPayload(headerSection),
       focus_keyword: keywords,
       status: nextStatus,
     };
@@ -287,7 +303,20 @@ export function BlogEditor() {
           </div>
         }
         header={
-          <>
+          <div
+            className={titleSectionClass(headerSection)}
+            style={titleSectionStyle(headerSection)}
+            data-testid="writer-title-section"
+          >
+            <div className="writer-title-section-text">
+            {mayEditPosts ? (
+              <TitleSectionControl
+                value={headerSection}
+                onChange={setHeaderSection}
+                uploadImage={uploadStoryImage}
+                onError={setError}
+              />
+            ) : null}
             <textarea
               ref={titleRef}
               className="writer-title"
@@ -313,7 +342,13 @@ export function BlogEditor() {
               }}
             />
             {error ? <p className="admin-error">{error}</p> : null}
-          </>
+            </div>
+            {headerSection?.image ? (
+              <figure className="writer-title-section-media">
+                <img src={resolveMedia(headerSection.image.src) || ""} alt={headerSection.image.alt} />
+              </figure>
+            ) : null}
+          </div>
         }
       />
       </div>
@@ -554,7 +589,10 @@ export function BlogEditor() {
               content={previewContent}
               backgroundColor={backgroundColor}
               backgroundImageUrl={backgroundImageUrl}
-              authorName={authorName}
+              headerSection={headerSection}
+              authorName={authors.find((item) => String(item.author_id) === authorId)?.name || authorName}
+              avatarUrl={savedAvatar?.authorId === authorId ? savedAvatar.url : null}
+              category={categories.find((item) => String(item.id) === categoryId)?.name}
               readTime={readMinutesFromBlocks(previewContent)}
               publishedAt={publishedAt}
             />
