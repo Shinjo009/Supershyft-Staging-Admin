@@ -34,9 +34,11 @@
   display: block;
 }
 
+/* Full-width reading surface — same as the Write editor canvas. */
 .site-blog .blog-article {
-  max-width: 820px;
-  margin: 0 auto;
+  max-width: none;
+  width: 100%;
+  margin: 0;
 }
 
 .site-blog .blog-article-kicker {
@@ -555,28 +557,9 @@
 
 .site-blog .site-container {
   width: 100%;
-  margin: 0 auto;
-  padding: 0 12px;
-}
-
-@container (min-width: 576px) {
-  .site-blog .site-container { max-width: 540px; }
-}
-
-@container (min-width: 768px) {
-  .site-blog .site-container { max-width: 720px; }
-}
-
-@container (min-width: 992px) {
-  .site-blog .site-container { max-width: 960px; }
-}
-
-@container (min-width: 1200px) {
-  .site-blog .site-container { max-width: 1140px; }
-}
-
-@container (min-width: 1400px) {
-  .site-blog .site-container { max-width: 1320px; }
+  max-width: none;
+  margin: 0;
+  padding: 0 clamp(0.5rem, 2vw, 2rem);
 }
 
 @container (max-width: 991.98px) {

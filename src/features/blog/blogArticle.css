@@ -22,13 +22,12 @@
   scroll-margin-top: 16px;
 }
 
-/* Same width as the website's container (1140px): 820px article + 40px gap + 280px contents. */
+/* Full-width article + sticky contents sidebar (matches Write editor). */
 @container (min-width: 1200px) {
   .blog-article-layout.has-toc {
     display: grid;
-    grid-template-columns: minmax(0, 820px) 280px;
-    justify-content: center;
-    gap: 40px;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 2rem;
     align-items: start;
   }
 
