@@ -8,6 +8,7 @@ const getMock = vi.fn();
 const publicOnboardMock = vi.fn();
 const typesMock = vi.fn();
 const packagesMock = vi.fn();
+const listGroupsMock = vi.fn();
 const defaultsMock = vi.fn();
 
 vi.mock("../../lib/api", async (importOriginal) => {
@@ -27,6 +28,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     diagnosticPackagesApi: {
       ...actual.diagnosticPackagesApi,
       list: (...args: unknown[]) => packagesMock(...args),
+      listGroups: (...args: unknown[]) => listGroupsMock(...args),
     },
     platformSettingsApi: {
       ...actual.platformSettingsApi,
@@ -46,6 +48,33 @@ const existingUser = {
   is_participant: true,
 };
 
+const fullPanelGroup = {
+  diagnostic_package_id: 7,
+  package_name: "Full panel",
+  diagnostic_provider: "healthians",
+  package_group: { healthians: { package_id: 7 } },
+  complementary_consultation: null,
+};
+
+const bloodOnlyGroup = {
+  diagnostic_package_id: 11,
+  package_name: "Blood only",
+  diagnostic_provider: "healthians",
+  package_group: { healthians: { package_id: 11 } },
+  complementary_consultation: null,
+};
+
+const coreGroup = {
+  diagnostic_package_id: 7,
+  package_name: "Supershyft Core",
+  diagnostic_provider: "healthians",
+  package_group: {
+    healthians: { package_id: 7 },
+    orange_health: { package_id: 8 },
+  },
+  complementary_consultation: { nutritionist: true },
+};
+
 describe("OnboardUserModal existing user", () => {
   beforeEach(() => {
     listMock.mockReset();
@@ -53,6 +82,7 @@ describe("OnboardUserModal existing user", () => {
     publicOnboardMock.mockReset();
     typesMock.mockReset();
     packagesMock.mockReset();
+    listGroupsMock.mockReset();
     defaultsMock.mockReset();
 
     listMock.mockResolvedValue({
@@ -66,8 +96,18 @@ describe("OnboardUserModal existing user", () => {
     });
     packagesMock.mockResolvedValue({
       data: {
-        data: [{ diagnostic_package_id: 7, package_name: "Full panel", status: "active" }],
+        data: [
+          {
+            diagnostic_package_id: 7,
+            package_name: "Full panel",
+            status: "active",
+            complementary_consultation: null,
+          },
+        ],
       },
+    });
+    listGroupsMock.mockResolvedValue({
+      data: { data: [fullPanelGroup] },
     });
     defaultsMock.mockResolvedValue({
       data: {
@@ -115,7 +155,8 @@ describe("OnboardUserModal existing user", () => {
     expect(screen.getByText(/Onboarding/)).toHaveTextContent("#42");
     await screen.findByRole("option", { name: "BioAI" });
     await screen.findByRole("option", { name: /Full panel/ });
-    expect(screen.queryByText("Want doctor consultation")).not.toBeInTheDocument();
+    await screen.findByRole("option", { name: "Healthians" });
+    expect(screen.queryByText("doctor consultation")).not.toBeInTheDocument();
 
     const date = document.body.querySelector('input[type="date"]');
     expect(date).toBeTruthy();
@@ -130,6 +171,7 @@ describe("OnboardUserModal existing user", () => {
     expect(payload).not.toHaveProperty("email");
     expect(payload.blood_collection_date).toBe("2026-10-20");
     expect(payload.blood_collection_time_slot).toBe("09:00");
+    expect(payload.diagnostic_package_id).toBe(7);
     expect(payload.want_doctor_consultation).toBe(false);
     expect(payload.want_nutritionist_consultation).toBe(false);
     expect(payload.want_doctor_and_nutritionist_consultation).toBe(false);
@@ -163,17 +205,17 @@ describe("OnboardUserModal existing user", () => {
 
     const bioAiOption = await screen.findByRole("option", { name: "BioAI" });
     expect(screen.queryByText("Consultations")).not.toBeInTheDocument();
-    expect(screen.queryByText("Want doctor consultation")).not.toBeInTheDocument();
+    expect(screen.queryByText("doctor consultation")).not.toBeInTheDocument();
 
     const typeSelect = bioAiOption.closest("select") as HTMLSelectElement;
     fireEvent.change(typeSelect, { target: { value: "blood_test" } });
-    expect(screen.queryByText("Want doctor consultation")).not.toBeInTheDocument();
+    expect(screen.queryByText("doctor consultation")).not.toBeInTheDocument();
 
     fireEvent.change(typeSelect, { target: { value: "bio_ai_with_consultation" } });
     expect(await screen.findByText("Consultations")).toBeInTheDocument();
-    expect(screen.getByText("Want doctor consultation")).toBeInTheDocument();
-    expect(screen.getByText("Want nutritionist consultation")).toBeInTheDocument();
-    expect(screen.getByText("Want doctor and nutritionist consultation")).toBeInTheDocument();
+    expect(screen.getByText("doctor consultation")).toBeInTheDocument();
+    expect(screen.getByText("nutritionist consultation")).toBeInTheDocument();
+    expect(screen.queryByText("doctor and nutritionist consultation")).not.toBeInTheDocument();
   });
 
   it("prefills engagement type from settings default journey and sends type/diagnostic overrides", async () => {
@@ -192,6 +234,9 @@ describe("OnboardUserModal existing user", () => {
           { diagnostic_package_id: 11, package_name: "Blood only", status: "active" },
         ],
       },
+    });
+    listGroupsMock.mockResolvedValue({
+      data: { data: [fullPanelGroup, bloodOnlyGroup] },
     });
     defaultsMock.mockResolvedValue({
       data: {
@@ -227,16 +272,17 @@ describe("OnboardUserModal existing user", () => {
     const typeSelect = bloodOption.closest("select") as HTMLSelectElement;
     await waitFor(() => expect(typeSelect.value).toBe("blood_test"));
 
-    const diagSelect = (await screen.findByRole("option", { name: /Blood only/ })).closest(
-      "select"
-    ) as HTMLSelectElement;
-    expect(diagSelect.value).toBe("11");
+    const bloodOnlyOption = await screen.findByRole("option", { name: "Blood only" });
+    const productSelect = bloodOnlyOption.closest("select") as HTMLSelectElement;
+    await waitFor(() => expect(productSelect.value).toBe("11"));
 
     fireEvent.change(typeSelect, { target: { value: "bio_ai" } });
     await waitFor(() => expect(typeSelect.value).toBe("bio_ai"));
-    await waitFor(() => expect(diagSelect.value).toBe("7"));
+    await waitFor(() => expect(productSelect.value).toBe("7"));
 
-    fireEvent.change(diagSelect, { target: { value: "11" } });
+    fireEvent.change(productSelect, { target: { value: "11" } });
+    await waitFor(() => expect(productSelect.value).toBe("11"));
+
     const date = document.body.querySelector('input[type="date"]');
     fireEvent.change(date as HTMLInputElement, { target: { value: "2026-10-20" } });
     fireEvent.change(screen.getByPlaceholderText("e.g. 09:00"), { target: { value: "09:00" } });
@@ -246,5 +292,91 @@ describe("OnboardUserModal existing user", () => {
     const payload = publicOnboardMock.mock.calls[0][0] as PublicUserOnboardPayload;
     expect(payload.engagement_type).toBe("bio_ai");
     expect(payload.diagnostic_package_id).toBe(11);
+  });
+
+  it("auto-checks complementary consultations and allows provider override in request body", async () => {
+    typesMock.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 3,
+            code: "bio_ai_with_consultation",
+            display_name: "BioAI with Consultation",
+            is_active: true,
+          },
+        ],
+      },
+    });
+    packagesMock.mockResolvedValue({
+      data: {
+        data: [
+          {
+            diagnostic_package_id: 7,
+            package_name: "Supershyft Core",
+            status: "active",
+            complementary_consultation: { nutritionist: true },
+          },
+          {
+            diagnostic_package_id: 8,
+            package_name: "Supershyft Core",
+            status: "active",
+            complementary_consultation: { nutritionist: true },
+          },
+        ],
+      },
+    });
+    listGroupsMock.mockResolvedValue({
+      data: { data: [coreGroup] },
+    });
+    defaultsMock.mockResolvedValue({
+      data: {
+        data: {
+          default_engagement_type_code: "bio_ai_with_consultation",
+          defaults_by_engagement_type: {
+            bio_ai_with_consultation: {
+              assessment_package_id: 1,
+              diagnostic_package_id: 7,
+              blood_collection_type: null,
+              create_profile_on_metsights: false,
+              enroll_for_fitprint_full: false,
+            },
+          },
+        },
+      },
+    });
+
+    render(
+      <OnboardUserModal open mode="existing" userId={42} onClose={() => {}} onSuccess={() => {}} />
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Consultations")).toBeInTheDocument();
+    await screen.findByRole("option", { name: /Supershyft Core/ });
+    await waitFor(() => {
+      const nutritionist = screen.getByLabelText("nutritionist consultation") as HTMLInputElement;
+      expect(nutritionist.checked).toBe(true);
+    });
+    expect((screen.getByLabelText("doctor consultation") as HTMLInputElement).checked).toBe(false);
+
+    const healthiansOption = await screen.findByRole("option", { name: "Healthians" });
+    const providerSelect = healthiansOption.closest("select") as HTMLSelectElement;
+    await waitFor(() => expect(providerSelect.value).toBe("healthians"));
+
+    fireEvent.change(providerSelect, { target: { value: "orange_health" } });
+    await waitFor(() => expect(providerSelect.value).toBe("orange_health"));
+
+    const date = document.body.querySelector('input[type="date"]');
+    fireEvent.change(date as HTMLInputElement, { target: { value: "2026-10-20" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. 09:00"), { target: { value: "09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Onboard" }));
+
+    await waitFor(() => expect(publicOnboardMock).toHaveBeenCalledTimes(1));
+    const payload = publicOnboardMock.mock.calls[0][0] as PublicUserOnboardPayload;
+    expect(payload.engagement_type).toBe("bio_ai_with_consultation");
+    expect(payload.diagnostic_package_id).toBe(8);
+    expect(payload.want_doctor_consultation).toBe(false);
+    expect(payload.want_nutritionist_consultation).toBe(true);
+    expect(payload.want_doctor_and_nutritionist_consultation).toBe(false);
   });
 });

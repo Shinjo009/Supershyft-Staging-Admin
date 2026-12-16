@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, Loader2, UserRound } from "lucide-react";
 import { Modal } from "../../shared/ui/Modal";
 import { UserSearchPicker } from "../../shared/ui/UserSearchPicker";
+import { DiagnosticPackageGroupProviderSelect } from "../diagnostics/DiagnosticPackageGroupProviderSelect";
 import { getTypeConfig } from "../engagements/engagementTypeConfig";
 import {
   COMPLEMENTARY_CONSULTATION_ONBOARD_HINT,
+  isComplementaryConsultationFlag,
   isNonConsultationDiagnosticJourney,
   packageHasComplementaryConsultation,
 } from "../settings/settingsUtils";
@@ -16,6 +18,7 @@ import {
   platformSettingsApi,
   usersApi,
   type B2cOnboardingDefaults,
+  type DiagnosticPackageGroupListItem,
   type DiagnosticPackageListItem,
   type EngagementTypeItem,
   type PublicUserOnboardPayload,
@@ -77,11 +80,6 @@ function fullName(u: UserDetail | null): string {
   return name || u.email || u.phone || `User #${u.user_id}`;
 }
 
-function labelDiagnostic(p: DiagnosticPackageListItem): string {
-  const name = p.package_name?.trim() || `Package ${p.diagnostic_package_id}`;
-  return `${name} (#${p.diagnostic_package_id})`;
-}
-
 function defaultDiagnosticForType(
   defaults: B2cOnboardingDefaults | null,
   typeCode: string,
@@ -134,6 +132,9 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
   const [engagementTypes, setEngagementTypes] = useState<EngagementTypeItem[]>([]);
   const [engagementType, setEngagementType] = useState("bio_ai");
   const [diagnosticPackages, setDiagnosticPackages] = useState<DiagnosticPackageListItem[]>([]);
+  const [diagnosticPackageGroups, setDiagnosticPackageGroups] = useState<
+    DiagnosticPackageGroupListItem[]
+  >([]);
   const [b2cDefaults, setB2cDefaults] = useState<B2cOnboardingDefaults | null>(null);
   const [diagnosticPackageId, setDiagnosticPackageId] = useState<number | "">("");
   const [bloodCollectionDate, setBloodCollectionDate] = useState("");
@@ -143,7 +144,6 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
   const [bloodGroup, setBloodGroup] = useState("");
   const [wantDoctor, setWantDoctor] = useState(false);
   const [wantNutritionist, setWantNutritionist] = useState(false);
-  const [wantBoth, setWantBoth] = useState(false);
   const [step2Error, setStep2Error] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -157,14 +157,40 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
   const isCreate = mode === "create";
   const resolvedExistingUserId = pickedUserId ?? (mode === "existing" ? userId : null);
 
+  const complementaryById = useMemo(() => {
+    const map = new Map<number, Record<string, boolean> | null | undefined>();
+    for (const pkg of diagnosticPackages) {
+      map.set(pkg.diagnostic_package_id, pkg.complementary_consultation);
+    }
+    for (const group of diagnosticPackageGroups) {
+      if (!map.has(group.diagnostic_package_id) || map.get(group.diagnostic_package_id) == null) {
+        map.set(group.diagnostic_package_id, group.complementary_consultation);
+      }
+    }
+    return map;
+  }, [diagnosticPackages, diagnosticPackageGroups]);
+
   const selectedDiagnosticHasComplementary = useMemo(() => {
     if (!isNonConsultationDiagnosticJourney(engagementType)) return false;
     if (diagnosticPackageId === "" || Number(diagnosticPackageId) <= 0) return false;
-    const pkg = diagnosticPackages.find(
-      (p) => p.diagnostic_package_id === Number(diagnosticPackageId)
+    return packageHasComplementaryConsultation(
+      complementaryById.get(Number(diagnosticPackageId))
     );
-    return packageHasComplementaryConsultation(pkg?.complementary_consultation);
-  }, [engagementType, diagnosticPackageId, diagnosticPackages]);
+  }, [engagementType, diagnosticPackageId, complementaryById]);
+
+  useEffect(() => {
+    if (!open || !needsConsultation) return;
+    if (diagnosticPackageId === "" || Number(diagnosticPackageId) <= 0) {
+      setWantDoctor(false);
+      setWantNutritionist(false);
+      return;
+    }
+    const packageId = Number(diagnosticPackageId);
+    if (!complementaryById.has(packageId)) return;
+    const cc = complementaryById.get(packageId) ?? null;
+    setWantDoctor(isComplementaryConsultationFlag(cc?.doctor));
+    setWantNutritionist(isComplementaryConsultationFlag(cc?.nutritionist));
+  }, [open, needsConsultation, diagnosticPackageId, complementaryById]);
 
   const applyEngagementType = useCallback(
     (
@@ -184,7 +210,6 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
       if (!config.needsConsultation) {
         setWantDoctor(false);
         setWantNutritionist(false);
-        setWantBoth(false);
       }
     },
     [b2cDefaults, user?.gender, createForm.gender]
@@ -210,6 +235,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     setStep1Error(null);
     setEngagementType("");
     setDiagnosticPackages([]);
+    setDiagnosticPackageGroups([]);
     setB2cDefaults(null);
     setDiagnosticPackageId("");
     setBloodCollectionDate("");
@@ -219,7 +245,6 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     setBloodGroup("");
     setWantDoctor(false);
     setWantNutritionist(false);
-    setWantBoth(false);
     setStep2Error(null);
     setSubmitting(false);
     setSubmitError(null);
@@ -237,17 +262,20 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
     let cancelled = false;
     (async () => {
       const loadShared = async () => {
-        const [typesRes, pkgsRes, defaultsSettled] = await Promise.all([
+        const [typesRes, pkgsRes, groupsRes, defaultsSettled] = await Promise.all([
           engagementTypesApi.list({ is_active: true }),
           diagnosticPackagesApi.list(),
+          diagnosticPackagesApi.listGroups({ type: "public_package", package_for: "public" }),
           platformSettingsApi.getB2cOnboarding().catch(() => null),
         ]);
         if (cancelled) return null;
         const types = typesRes.data.data ?? [];
         const pkgs = pkgsRes.data.data ?? [];
+        const groups = groupsRes.data.data ?? [];
         const defaults = defaultsSettled?.data.data ?? null;
         setEngagementTypes(types);
         setDiagnosticPackages(pkgs);
+        setDiagnosticPackageGroups(groups);
         setB2cDefaults(defaults);
         const initialType = resolveInitialEngagementType(types, defaults);
         setEngagementType(initialType);
@@ -396,7 +424,8 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
         participant_blood_group: bloodGroup.trim() || null,
         want_doctor_consultation: needsConsultation && wantDoctor,
         want_nutritionist_consultation: needsConsultation && wantNutritionist,
-        want_doctor_and_nutritionist_consultation: needsConsultation && wantBoth,
+        want_doctor_and_nutritionist_consultation:
+          needsConsultation && wantDoctor && wantNutritionist,
         questionnaire: null,
       };
 
@@ -850,25 +879,18 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
 
                 {needsDiagnostic && (
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Diagnostic package *
-                    </label>
-                    <select
-                      value={diagnosticPackageId === "" ? 0 : diagnosticPackageId}
-                      onChange={(e) => {
-                        const next = Number(e.target.value);
-                        setDiagnosticPackageId(next > 0 ? next : "");
+                    <DiagnosticPackageGroupProviderSelect
+                      groups={diagnosticPackageGroups}
+                      value={diagnosticPackageId === "" ? null : Number(diagnosticPackageId)}
+                      onChange={(id) => {
+                        setDiagnosticPackageId(id != null && id > 0 ? id : "");
                         setStep2Error(null);
                       }}
-                      className={inputClass}
-                    >
-                      <option value={0}>Select package</option>
-                      {diagnosticPackages.map((p) => (
-                        <option key={p.diagnostic_package_id} value={p.diagnostic_package_id}>
-                          {labelDiagnostic(p)}
-                        </option>
-                      ))}
-                    </select>
+                      groupLabel="Diagnostic package *"
+                      emptyGroupLabel="Select package"
+                      emptyProviderLabel="Select provider"
+                      layout="row"
+                    />
                     {selectedDiagnosticHasComplementary ? (
                       <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                         {COMPLEMENTARY_CONSULTATION_ONBOARD_HINT}
@@ -957,7 +979,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                         onChange={(e) => setWantDoctor(e.target.checked)}
                         className="rounded border-zinc-300"
                       />
-                      Want doctor consultation
+                      doctor consultation
                     </label>
                     <label className="flex items-center gap-2 text-sm text-zinc-700">
                       <input
@@ -966,16 +988,7 @@ export function OnboardUserModal({ open, mode, userId, onClose, onSuccess }: Pro
                         onChange={(e) => setWantNutritionist(e.target.checked)}
                         className="rounded border-zinc-300"
                       />
-                      Want nutritionist consultation
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-zinc-700">
-                      <input
-                        type="checkbox"
-                        checked={wantBoth}
-                        onChange={(e) => setWantBoth(e.target.checked)}
-                        className="rounded border-zinc-300"
-                      />
-                      Want doctor and nutritionist consultation
+                      nutritionist consultation
                     </label>
                   </div>
                 )}

@@ -22,14 +22,19 @@ export function isNonConsultationDiagnosticJourney(typeCode: string): boolean {
   return code === "bio_ai" || code === "blood_test";
 }
 
+export function isComplementaryConsultationFlag(
+  value: boolean | string | number | null | undefined
+): boolean {
+  if (value === true || value === 1) return true;
+  const text = String(value ?? "").trim().toLowerCase();
+  return text === "true" || text === "1";
+}
+
 export function packageHasComplementaryConsultation(
   complementary: Record<string, boolean | string | number> | null | undefined
 ): boolean {
   if (!complementary || typeof complementary !== "object") return false;
-  return Object.values(complementary).some((value) => {
-    if (value === true || value === 1) return true;
-    return String(value).trim().toLowerCase() === "true" || String(value).trim() === "1";
-  });
+  return Object.values(complementary).some((value) => isComplementaryConsultationFlag(value));
 }
 
 export const COMPLEMENTARY_CONSULTATION_ONBOARD_HINT =

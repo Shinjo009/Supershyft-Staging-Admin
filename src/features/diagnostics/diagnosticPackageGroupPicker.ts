@@ -49,6 +49,22 @@ export function resolvePackageId(
   return undefined;
 }
 
+/** Default lab for a product group row (group list rows are the default peer). */
+export function defaultProviderForGroup(row: DiagnosticPackageGroupListItem): string {
+  const preferred = (row.diagnostic_provider ?? "").trim();
+  if (preferred && resolvePackageId(row, preferred) != null) {
+    return preferred;
+  }
+  if (row.diagnostic_package_id > 0) {
+    for (const [providerKey, member] of Object.entries(row.package_group ?? {})) {
+      if (Number(member.package_id) === Number(row.diagnostic_package_id)) {
+        return providerKey;
+      }
+    }
+  }
+  return providersForGroup(row)[0] ?? "";
+}
+
 export function findGroupAndProviderForPackageId(
   groups: DiagnosticPackageGroupListItem[],
   packageId: number | null | undefined

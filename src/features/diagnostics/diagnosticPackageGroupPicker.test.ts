@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiagnosticPackageGroupListItem } from "../../lib/api";
 import type { DiagnosticPackageBootstrapOption } from "../../lib/api";
 import {
+  defaultProviderForGroup,
   findGroupAndProviderForPackageId,
   groupRowKey,
   hasExternalPackageCode,
@@ -51,6 +52,37 @@ describe("resolvePackageId", () => {
       package_group: { healthians: pg(5), orange_health: pg(9) },
     });
     expect(resolvePackageId(g, "orange_health")).toBe(9);
+  });
+});
+
+describe("defaultProviderForGroup", () => {
+  it("prefers row.diagnostic_provider when it resolves", () => {
+    const g = row({
+      diagnostic_package_id: 5,
+      package_name: "Core",
+      diagnostic_provider: "healthians",
+      package_group: { healthians: pg(5), orange_health: pg(9) },
+    });
+    expect(defaultProviderForGroup(g)).toBe("healthians");
+  });
+
+  it("falls back to provider matching diagnostic_package_id", () => {
+    const g = row({
+      diagnostic_package_id: 9,
+      package_name: "Core",
+      diagnostic_provider: null,
+      package_group: { healthians: pg(5), orange_health: pg(9) },
+    });
+    expect(defaultProviderForGroup(g)).toBe("orange_health");
+  });
+
+  it("falls back to first provider key", () => {
+    const g = row({
+      diagnostic_package_id: 1,
+      package_name: "Solo",
+      package_group: { redcliffe: pg(1) },
+    });
+    expect(defaultProviderForGroup(g)).toBe("redcliffe");
   });
 });
 

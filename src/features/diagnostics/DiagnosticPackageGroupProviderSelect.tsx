@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DiagnosticPackageBootstrapOption, DiagnosticPackageGroupListItem } from "../../lib/api";
 import { catalogProductOptionLabel } from "./diagnosticPackageFormData";
 import {
+  defaultProviderForGroup,
   filterGroupsByGender,
   findGroupAndProviderForPackageId,
   groupRowKey,
@@ -65,8 +66,7 @@ export function DiagnosticPackageGroupProviderSelect({
       setProviderKey(match.providerKey);
       return;
     }
-    // Selecting a product clears package id until a provider is chosen. Do not wipe
-    // that mid-selection. Only reset when a full selection was cleared by the parent.
+    // Parent cleared the package id after a full selection — reset local product/provider.
     if (
       (value == null || value <= 0) &&
       groupKeyRef.current !== "" &&
@@ -82,8 +82,24 @@ export function DiagnosticPackageGroupProviderSelect({
 
   const handleGroupChange = (nextKey: number | "") => {
     setGroupKey(nextKey);
-    setProviderKey("");
-    onChange(null);
+    if (nextKey === "") {
+      setProviderKey("");
+      onChange(null);
+      return;
+    }
+    const nextRow = rowForGroupKey(filteredGroups, nextKey);
+    if (!nextRow) {
+      setProviderKey("");
+      onChange(null);
+      return;
+    }
+    const nextProvider = defaultProviderForGroup(nextRow);
+    setProviderKey(nextProvider);
+    if (!nextProvider) {
+      onChange(null);
+      return;
+    }
+    onChange(resolvePackageId(nextRow, nextProvider) ?? null);
   };
 
   const handleProviderChange = (nextProvider: string) => {
