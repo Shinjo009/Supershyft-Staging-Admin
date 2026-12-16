@@ -43,7 +43,7 @@ import { FontSizeDropdown } from './components/tiptap-ui/font-size-dropdown/font
 import { FontWeightDropdown } from './components/tiptap-ui/font-weight-dropdown/font-weight-dropdown'
 import { ImageUploadButton } from './components/tiptap-ui/image-upload-button'
 import { VideoInsertButton, normalizeVideoUrl } from './components/tiptap-ui/video-insert-button/video-insert-button'
-import { CtaInsertButton } from './components/tiptap-ui/cta-insert-button/cta-insert-button'
+import { CtaInsertButton, type TitleCtaTarget } from './components/tiptap-ui/cta-insert-button/cta-insert-button'
 import { DividerButton } from './components/tiptap-ui/divider-button/divider-button'
 import { TableInsertButton } from './components/tiptap-ui/table-insert-button/table-insert-button'
 import { ListDropdownMenu } from './components/tiptap-ui/list-dropdown-menu'
@@ -118,6 +118,12 @@ type Props = {
   header?: ReactNode
   /** Rendered at the right end of the toolbar (save status and publish actions). */
   actions?: ReactNode
+  /**
+   * The title section's button. When given and the writer was last typing in the header
+   * (title or description), the toolbar's CTA button adds/edits this button instead of
+   * inserting one into the story text.
+   */
+  headerCta?: Omit<TitleCtaTarget, 'active'>
 }
 
 type PastedEmbed =
@@ -154,6 +160,7 @@ function MainToolbarContent({
   uploadVideo,
   onUploadError,
   actions,
+  titleCta,
 }: {
   onHighlighterClick: () => void
   onLinkClick: () => void
@@ -164,6 +171,7 @@ function MainToolbarContent({
   uploadVideo: (file: File) => Promise<string>
   onUploadError?: (message: string) => void
   actions?: ReactNode
+  titleCta?: TitleCtaTarget
 }) {
   return (
     <>
@@ -215,7 +223,7 @@ function MainToolbarContent({
       <ToolbarGroup>
         <ImageUploadButton text="Image" />
         <VideoInsertButton text="Video" uploadVideo={uploadVideo} onUploadError={onUploadError} />
-        <CtaInsertButton text="CTA" />
+        <CtaInsertButton text="CTA" titleCta={titleCta} />
         <SectionButton />
       </ToolbarGroup>
       <ToolbarSeparator />
@@ -255,10 +263,12 @@ function MobileToolbarContent({ type, onBack }: { type: 'highlighter' | 'link'; 
 }
 
 export const StoryRichEditor = forwardRef<StoryRichEditorHandle, Props>(function StoryRichEditor(
-  { initialContent, uploadImage, uploadVideo, onChange, onUploadError, pageBackground, pageBackgroundImage, header, actions },
+  { initialContent, uploadImage, uploadVideo, onChange, onUploadError, pageBackground, pageBackgroundImage, header, actions, headerCta },
   ref,
 ) {
   const isMobile = useIsBreakpoint()
+  // Where the writer last put the cursor: the header (title / description) or the story text.
+  const [focusArea, setFocusArea] = useState<'header' | 'body'>('body')
   const [mobileView, setMobileView] = useState<'main' | 'highlighter' | 'link'>('main')
   const [isSearchAndReplaceOpen, setIsSearchAndReplaceOpen] = useState(false)
   const searchAndReplaceButtonRef = useRef<HTMLButtonElement>(null)
@@ -389,6 +399,7 @@ export const StoryRichEditor = forwardRef<StoryRichEditorHandle, Props>(function
               uploadVideo={uploadVideoFile}
               onUploadError={onUploadError}
               actions={actions}
+              titleCta={headerCta ? { ...headerCta, active: focusArea === 'header' } : undefined}
             />
           ) : (
             <MobileToolbarContent type={mobileView === 'highlighter' ? 'highlighter' : 'link'} onBack={() => setMobileView('main')} />
@@ -407,8 +418,17 @@ export const StoryRichEditor = forwardRef<StoryRichEditorHandle, Props>(function
           {/* The writing area uses the full width; with a contents block, the contents sit beside it. */}
           <div className="story-layout">
             <div className="story-page" style={pageBackgroundStyle(pageBackground, pageBackgroundImage)}>
-              {header ? <div className="story-page-header">{header}</div> : null}
-              <EditorContent editor={editor} role="presentation" className="simple-editor-content" />
+              {header ? (
+                <div className="story-page-header" onFocusCapture={() => setFocusArea('header')}>
+                  {header}
+                </div>
+              ) : null}
+              <EditorContent
+                editor={editor}
+                role="presentation"
+                className="simple-editor-content"
+                onFocusCapture={() => setFocusArea('body')}
+              />
             </div>
             <EditorTocSidebar editor={editor} />
           </div>

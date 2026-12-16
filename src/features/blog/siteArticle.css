@@ -708,3 +708,13 @@
 .site-blog .blog-title-section--dark .blog-byline-meta {
   color: rgba(255, 255, 255, 0.82);
 }
+
+/* Button inside the title section, under the description. */
+.site-blog .blog-title-section-cta {
+  margin: 0 0 24px;
+}
+
+.site-blog .blog-title-section-cta .blog-cta,
+.site-blog .blog-title-section-cta .blog-cta-wrap {
+  margin: 0;
+}

@@ -65,5 +65,11 @@ export function useTiptapEditor(providedEditor?: Editor | null): {
     },
   })
 
+  // useEditorState keeps its first (null) result until the editor's first transaction, so
+  // buttons would stay hidden/disabled until the story text is used. Fall back to the live editor.
+  const liveEditor = storageEditor ?? mainEditor ?? null
+  if (!editorState?.editor && liveEditor) {
+    return { editor: liveEditor, editorState: liveEditor.state, canCommand: liveEditor.can.bind(liveEditor) }
+  }
   return editorState ?? { editor: null }
 }

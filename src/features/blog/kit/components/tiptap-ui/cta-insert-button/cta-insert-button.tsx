@@ -28,11 +28,19 @@ const ALIGNMENTS: { value: CtaAlignment; label: string }[] = [
   { value: "right", label: "Right" },
 ]
 
-type CtaForm = {
+export type CtaForm = {
   text: string
   href: string
   alignment: CtaAlignment
 } & ResolvedCtaStyle
+
+/** The title section's button, edited from the toolbar while the cursor is in the title area. */
+export type TitleCtaTarget = {
+  /** True while the cursor was last in the title section: the toolbar CTA then targets it. */
+  active: boolean
+  value: CtaForm | null
+  onSave: (cta: CtaForm) => void
+}
 
 function emptyForm(): CtaForm {
   return {
@@ -69,9 +77,12 @@ function pxNumber(value: string | undefined, fallback: number): number {
 type Props = {
   editor?: Editor | null
   text?: string
+  titleCta?: TitleCtaTarget
 }
 
-export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props) {
+export function CtaInsertButton({ editor: providedEditor, text = "CTA", titleCta }: Props) {
+  const toTitle = Boolean(titleCta?.active)
+  const hasTitleCta = Boolean(titleCta?.value)
   const { editor } = useTiptapEditor(providedEditor)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<CtaForm>(emptyForm)
@@ -79,6 +90,11 @@ export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props)
   const [editing, setEditing] = useState(false)
 
   const syncFromSelection = useCallback(() => {
+    if (titleCta?.active) {
+      setEditing(Boolean(titleCta.value))
+      setForm(titleCta.value ? { ...titleCta.value } : emptyForm())
+      return
+    }
     const current = activeCta(editor)
     if (current) {
       setEditing(true)
@@ -87,7 +103,7 @@ export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props)
     }
     setEditing(false)
     setForm(emptyForm())
-  }, [editor])
+  }, [editor, titleCta])
 
   useEffect(() => {
     if (!editor) return
@@ -140,7 +156,9 @@ export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props)
       borderWidth: `${borderWidthPx}px`,
       borderColor: normalizeHex(form.borderColor) || CTA_DEFAULT_STYLE.borderColor,
     }
-    if (editing && editor.isActive("storyCta")) {
+    if (titleCta?.active) {
+      titleCta.onSave({ text: nextLabel, href: nextHref, alignment: form.alignment, ...styleAttrs })
+    } else if (editing && editor.isActive("storyCta")) {
       editor
         .chain()
         .focus()
@@ -165,7 +183,7 @@ export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props)
     }
     setLocalError("")
     setOpen(false)
-  }, [editing, editor, form])
+  }, [editing, editor, form, titleCta])
 
   if (!editor || !editor.isEditable) return null
 
@@ -190,9 +208,10 @@ export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props)
           variant="ghost"
           role="button"
           tabIndex={-1}
-          aria-label={editing ? "Edit CTA button" : "Insert CTA button"}
-          tooltip={editing ? "Edit CTA" : "Insert CTA"}
-          data-active-state={editing || open ? "on" : "off"}
+          aria-label={(toTitle ? hasTitleCta : editing) ? "Edit CTA button" : "Insert CTA button"}
+          tooltip={toTitle ? (hasTitleCta ? "Edit title section CTA" : "Insert CTA in title section") : editing ? "Edit CTA" : "Insert CTA"}
+          data-target={toTitle ? "title-section" : "story"}
+          data-active-state={(toTitle ? hasTitleCta : editing) || open ? "on" : "off"}
         >
           <CtaButtonIcon className="tiptap-button-icon" />
           {text ? <span className="tiptap-button-text">{text}</span> : null}
@@ -202,6 +221,11 @@ export function CtaInsertButton({ editor: providedEditor, text = "CTA" }: Props)
         <Card>
           <CardBody>
             <CardItemGroup orientation="vertical">
+              {toTitle ? (
+                <p className="text-xs font-medium text-emerald-700" data-testid="cta-target-title-section">
+                  Adds the button inside the title section
+                </p>
+              ) : null}
               <label className="text-xs font-medium text-zinc-600">
                 Button name
                 <Input

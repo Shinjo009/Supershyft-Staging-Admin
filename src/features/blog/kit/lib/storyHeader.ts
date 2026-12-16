@@ -1,11 +1,28 @@
 /**
  * Title section of a post: a full-width coloured area behind the title (any colour or gradient),
  * with an optional image beside the title. Stored in posts.header_section as
- * { style: { backgroundColor }, image?: { src, alt }, imagePosition?, imageWidth? }.
+ * { style: { backgroundColor }, image?: { src, alt }, imagePosition?, imageWidth?, cta? }.
+ * `cta` is a story CTA block ({ tag: 'a', type: 'button', text, attributes: { href, target, style }, alignment? })
+ * shown inside the title section, under the description.
  * Limits match the backend (modules/blog/content.py normalize_header_section).
  */
 import type { CSSProperties } from 'react'
-import { isGradientPaint, normalizeHex, normalizePaint, parseLinearGradient } from './storyBlocks'
+import {
+  ctaAlignment,
+  ctaHref,
+  ctaStyle,
+  isCtaButton,
+  isGradientPaint,
+  normalizeCtaUrl,
+  normalizeHex,
+  normalizePaint,
+  packCtaStyle,
+  parseLinearGradient,
+  safeHref,
+  type CtaAlignment,
+  type ResolvedCtaStyle,
+  type StoryBlock,
+} from './storyBlocks'
 
 export const HEADER_IMAGE_WIDTHS = [30, 40, 50] as const
 export const HEADER_DEFAULT_IMAGE_WIDTH = 50
@@ -17,17 +34,26 @@ export type HeaderSection = {
   image: { src: string; alt: string } | null
   imagePosition: 'left' | 'right'
   imageWidth: number
+  cta: HeaderCta | null
 }
+
+/** Button inside the title section (editable form of the stored CTA block). */
+export type HeaderCta = {
+  text: string
+  href: string
+  alignment: CtaAlignment
+} & ResolvedCtaStyle
 
 export type HeaderSectionPayload = {
   style: { backgroundColor: string }
   image?: { src: string; alt: string }
   imagePosition?: 'left' | 'right'
   imageWidth?: number
+  cta?: StoryBlock
 }
 
 export function emptyHeaderSection(): HeaderSection {
-  return { backgroundColor: HEADER_DEFAULT_BG, image: null, imagePosition: 'right', imageWidth: HEADER_DEFAULT_IMAGE_WIDTH }
+  return { backgroundColor: HEADER_DEFAULT_BG, image: null, imagePosition: 'right', imageWidth: HEADER_DEFAULT_IMAGE_WIDTH, cta: null }
 }
 
 /** Read the API value; null when the post has no title section. */
@@ -45,7 +71,35 @@ export function toHeaderSection(value: unknown): HeaderSection | null {
     image: src ? { src, alt: String(image?.alt || '') } : null,
     imagePosition: raw.imagePosition === 'left' ? 'left' : 'right',
     imageWidth: (HEADER_IMAGE_WIDTHS as readonly number[]).includes(width) ? width : HEADER_DEFAULT_IMAGE_WIDTH,
+    cta: toHeaderCta(raw.cta),
   }
+}
+
+/** Stored CTA block → form value (null when missing or incomplete). */
+export function toHeaderCta(value: unknown): HeaderCta | null {
+  if (!value || typeof value !== 'object') return null
+  const block = value as StoryBlock
+  if (!isCtaButton(block)) return null
+  const text = String(block.text ?? '').trim()
+  const href = ctaHref(block)
+  if (!text || !href) return null
+  return { text, href, alignment: ctaAlignment(block), ...ctaStyle(block) }
+}
+
+/** Form value → CTA block for the API (null when the button has no label or no valid link). */
+export function headerCtaBlock(cta: HeaderCta | null | undefined): StoryBlock | null {
+  if (!cta) return null
+  const text = cta.text.trim()
+  const href = normalizeCtaUrl(cta.href)
+  if (!text || !safeHref(href)) return null
+  const block: StoryBlock = {
+    tag: 'a',
+    type: 'button',
+    text,
+    attributes: { href, target: '_blank', style: packCtaStyle(cta) },
+  }
+  if (cta.alignment !== 'left') block.alignment = cta.alignment
+  return block
 }
 
 /** Value sent to the API (null turns the title section off). */
@@ -59,6 +113,8 @@ export function headerSectionPayload(header: HeaderSection | null): HeaderSectio
     payload.imagePosition = header.imagePosition
     payload.imageWidth = header.imageWidth
   }
+  const cta = headerCtaBlock(header.cta)
+  if (cta) payload.cta = cta
   return payload
 }
 

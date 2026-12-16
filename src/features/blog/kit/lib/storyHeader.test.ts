@@ -14,6 +14,7 @@ describe('title section', () => {
       image: { src: '/blog/uploads/hero.png', alt: 'Hero' },
       imagePosition: 'left',
       imageWidth: 40,
+      cta: null,
     })
     expect(headerSectionPayload(header)).toEqual({
       style: { backgroundColor: '#1e3a8a' },
@@ -21,6 +22,31 @@ describe('title section', () => {
       imagePosition: 'left',
       imageWidth: 40,
     })
+  })
+
+  it('keeps a CTA button inside the title section, and drops an incomplete one', () => {
+    const header = toHeaderSection({
+      style: { backgroundColor: '#fff' },
+      cta: {
+        tag: 'a',
+        type: 'button',
+        text: 'Book a call',
+        attributes: { href: 'https://supershyft.com/contact', target: '_blank', style: { backgroundColor: '#CC203B' } },
+        alignment: 'center',
+      },
+    })
+    expect(header?.cta).toEqual(expect.objectContaining({ text: 'Book a call', alignment: 'center', backgroundColor: '#CC203B' }))
+    const payload = headerSectionPayload(header)
+    expect(payload?.cta).toEqual(
+      expect.objectContaining({
+        tag: 'a',
+        type: 'button',
+        text: 'Book a call',
+        alignment: 'center',
+        attributes: expect.objectContaining({ href: 'https://supershyft.com/contact', target: '_blank' }),
+      }),
+    )
+    expect(headerSectionPayload(header && { ...header, cta: { ...header.cta!, href: '' } })).not.toHaveProperty('cta')
   })
 
   it('turned off is null, and no image leaves image fields out', () => {

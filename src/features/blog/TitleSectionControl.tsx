@@ -3,8 +3,13 @@ import { PaintPicker } from "./kit/components/tiptap-ui/paint-picker/paint-picke
 import { Card, CardBody } from "./kit/components/tiptap-ui-primitive/card";
 import { Popover, PopoverContent, PopoverTrigger } from "./kit/components/tiptap-ui-primitive/popover";
 import { SECTION_BG_PRESETS } from "./kit/components/tiptap-extension/section-node-extension";
-import { mediaUrl } from "./kit/lib/storyBlocks";
-import { emptyHeaderSection, HEADER_IMAGE_WIDTHS, type HeaderSection } from "./kit/lib/storyHeader";
+import { CTA_DEFAULT_STYLE, mediaUrl, normalizeHex } from "./kit/lib/storyBlocks";
+import {
+  emptyHeaderSection,
+  HEADER_IMAGE_WIDTHS,
+  type HeaderCta,
+  type HeaderSection,
+} from "./kit/lib/storyHeader";
 
 type Props = {
   value: HeaderSection | null;
@@ -20,6 +25,10 @@ const choiceClass = (active: boolean) =>
     active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
   }`;
 
+function emptyHeaderCta(): HeaderCta {
+  return { text: "", href: "", alignment: "left", ...CTA_DEFAULT_STYLE };
+}
+
 /** Button above the title: turns the coloured title section on, picks its colour and side image. */
 export function TitleSectionControl({ value, onChange, uploadImage, onError }: Props) {
   const [open, setOpen] = useState(false);
@@ -27,6 +36,10 @@ export function TitleSectionControl({ value, onChange, uploadImage, onError }: P
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   const update = (patch: Partial<HeaderSection>) => onChange({ ...(value || emptyHeaderSection()), ...patch });
+  const updateCta = (patch: Partial<HeaderCta>) => {
+    const current = value?.cta || emptyHeaderCta();
+    update({ cta: { ...current, ...patch } });
+  };
 
   async function pickImage(file: File | undefined) {
     if (!file) return;
@@ -174,6 +187,77 @@ export function TitleSectionControl({ value, onChange, uploadImage, onError }: P
                         className="flex w-full items-center rounded-md border border-dashed border-zinc-300 px-2.5 py-1.5 text-left text-sm text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
                       >
                         {uploading ? "Uploading…" : "Add image beside the title"}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-2 border-t border-zinc-200 pt-2">
+                    <p className="text-xs font-medium text-zinc-700">Button (CTA) in the title section</p>
+                    {value.cta ? (
+                      <>
+                        <input
+                          className="w-full rounded-md border border-zinc-300 px-2 py-1 text-xs"
+                          data-testid="title-section-cta-text"
+                          value={value.cta.text}
+                          maxLength={200}
+                          placeholder="Button name"
+                          onChange={(event) => updateCta({ text: event.target.value })}
+                        />
+                        <input
+                          className="w-full rounded-md border border-zinc-300 px-2 py-1 text-xs"
+                          data-testid="title-section-cta-href"
+                          type="url"
+                          value={value.cta.href}
+                          placeholder="https://example.com"
+                          onChange={(event) => updateCta({ href: event.target.value })}
+                        />
+                        <div>
+                          <p className="mb-1 text-xs text-zinc-600">Alignment</p>
+                          <div className="flex gap-1">
+                            {(["left", "center", "right"] as const).map((align) => (
+                              <button
+                                key={align}
+                                type="button"
+                                className={choiceClass(value.cta?.alignment === align)}
+                                data-testid={`title-section-cta-align-${align}`}
+                                onClick={() => updateCta({ alignment: align })}
+                              >
+                                {align[0].toUpperCase() + align.slice(1)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <p className="text-xs text-zinc-600">Button colour</p>
+                        <PaintPicker
+                          value={value.cta.backgroundColor}
+                          onChange={(paint) =>
+                            updateCta({ backgroundColor: normalizeHex(paint) || value.cta?.backgroundColor })
+                          }
+                          allowGradient={false}
+                        />
+                        <p className="text-xs text-zinc-600">Text colour</p>
+                        <PaintPicker
+                          value={value.cta.color}
+                          onChange={(paint) => updateCta({ color: normalizeHex(paint) || value.cta?.color })}
+                          allowGradient={false}
+                        />
+                        <button
+                          type="button"
+                          data-testid="title-section-cta-remove"
+                          onClick={() => update({ cta: null })}
+                          className="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs text-red-700 hover:bg-red-50"
+                        >
+                          Remove button
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="title-section-add-cta"
+                        onClick={() => update({ cta: emptyHeaderCta() })}
+                        className="flex w-full items-center rounded-md border border-dashed border-zinc-300 px-2.5 py-1.5 text-left text-sm text-zinc-800 hover:bg-zinc-50"
+                      >
+                        Add button (CTA)
                       </button>
                     )}
                   </div>

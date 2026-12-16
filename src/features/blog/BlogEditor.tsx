@@ -13,6 +13,7 @@ import { usePageHeader } from "../../layouts/PageHeaderActions";
 import { Modal } from "../../shared/ui/Modal";
 import { AuthorSearchPicker } from "./AuthorSearchPicker";
 import { TitleSectionControl } from "./TitleSectionControl";
+import { TitleSectionCta } from "./TitleSectionCta";
 import {
   headerSectionPayload,
   titleSectionClass,
@@ -283,6 +284,14 @@ export function BlogEditor() {
         pageBackgroundImage={backgroundImageUrl}
         onChange={() => setSaveState((current) => (current === "Saved" || current === "Published" ? "" : current))}
         onUploadError={setError}
+        headerCta={
+          headerSection && mayEditPosts
+            ? {
+                value: headerSection.cta,
+                onSave: (cta) => setHeaderSection((current) => (current ? { ...current, cta } : current)),
+              }
+            : undefined
+        }
         actions={
           <div className="ml-2 flex shrink-0 items-center gap-2 pr-3">
             <button type="button" className="text-sm text-zinc-500" onClick={() => setDrawer(true)}>
@@ -351,6 +360,7 @@ export function BlogEditor() {
                 growField(event);
               }}
             />
+            {headerSection?.cta ? <TitleSectionCta cta={headerSection.cta} /> : null}
             {error ? <p className="admin-error">{error}</p> : null}
             </div>
             {headerSection?.image ? (

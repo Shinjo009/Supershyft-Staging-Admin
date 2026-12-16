@@ -8,7 +8,7 @@ import { assignHeadingAnchors, buildToc, findTocBlock, tocTitle } from "./kit/li
 import { formatSiteDate } from "./blogMeta";
 import { pageBackgroundStyle } from "./pageBackgroundStyle";
 import { mediaUrl, type StoryBlock } from "./kit/lib/storyBlocks";
-import { titleSectionClass, titleSectionStyle, type HeaderSection } from "./kit/lib/storyHeader";
+import { headerCtaBlock, titleSectionClass, titleSectionStyle, type HeaderSection } from "./kit/lib/storyHeader";
 import "./siteArticle.css";
 
 export type { DeviceMode } from "../../shared/ui/DevicePreviewFrame";
@@ -53,6 +53,7 @@ export function BlogArticleBody({
   const date = formatSiteDate(publishedAt);
   const avatar = mediaUrl(avatarUrl || "") || "";
   const headerImage = headerSection?.image ? mediaUrl(headerSection.image.src) : null;
+  const headerCta = useMemo(() => (headerSection ? headerCtaBlock(headerSection.cta) : null), [headerSection]);
 
   // Headings get link names (same rule as the API), so contents links work in unsaved previews too.
   const blocks = useMemo(() => assignHeadingAnchors(content || []), [content]);
@@ -84,6 +85,11 @@ export function BlogArticleBody({
                 {category?.trim() ? <p className="blog-article-kicker">{category.trim()}</p> : null}
                 <h1 className="blog-article-title">{title || "Untitled"}</h1>
                 {description ? <p className="blog-article-dek">{description}</p> : null}
+                {headerCta ? (
+                  <div className="blog-title-section-cta" data-testid="blog-title-section-cta">
+                    <BlockView block={headerCta} />
+                  </div>
+                ) : null}
                 <div className="blog-byline">
                   {avatar ? <img className="blog-avatar" src={avatar} alt="" /> : null}
                   <div>
