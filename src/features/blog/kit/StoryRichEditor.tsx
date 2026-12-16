@@ -42,6 +42,7 @@ import { FontFamilyDropdown } from './components/tiptap-ui/font-family-dropdown/
 import { FontSizeDropdown } from './components/tiptap-ui/font-size-dropdown/font-size-dropdown'
 import { FontWeightDropdown } from './components/tiptap-ui/font-weight-dropdown/font-weight-dropdown'
 import { ImageUploadButton } from './components/tiptap-ui/image-upload-button'
+import { ImageLayoutButton } from './components/tiptap-ui/image-layout-button/image-layout-button'
 import { VideoInsertButton, normalizeVideoUrl } from './components/tiptap-ui/video-insert-button/video-insert-button'
 import { CtaInsertButton, type TitleCtaTarget } from './components/tiptap-ui/cta-insert-button/cta-insert-button'
 import { DividerButton } from './components/tiptap-ui/divider-button/divider-button'
@@ -222,6 +223,7 @@ function MainToolbarContent({
       <ToolbarSeparator />
       <ToolbarGroup>
         <ImageUploadButton text="Image" />
+        <ImageLayoutButton />
         <VideoInsertButton text="Video" uploadVideo={uploadVideo} onUploadError={onUploadError} />
         <CtaInsertButton text="CTA" titleCta={titleCta} />
         <SectionButton />

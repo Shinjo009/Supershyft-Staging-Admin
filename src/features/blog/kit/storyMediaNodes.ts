@@ -19,10 +19,76 @@ import {
   type ResolvedCtaStyle,
 } from './lib/storyBlocks'
 
+export const IMG_WIDTHS = [25, 50, 75, 100] as const
+export const IMG_HEIGHTS = [25, 50, 75, 100] as const
+export const IMG_DEFAULT_WIDTH = 100
+export const IMG_DEFAULT_HEIGHT = 100
+export const IMG_ALIGNS = ['left', 'center', 'right'] as const
+export type ImgWidth = (typeof IMG_WIDTHS)[number]
+export type ImgHeight = (typeof IMG_HEIGHTS)[number]
+export type ImgAlign = (typeof IMG_ALIGNS)[number]
+
+export function normalizeImgWidth(value: unknown): ImgWidth {
+  const width = Number(value)
+  return (IMG_WIDTHS as readonly number[]).includes(width) ? (width as ImgWidth) : IMG_DEFAULT_WIDTH
+}
+
+export function normalizeImgHeight(value: unknown): ImgHeight {
+  const height = Number(value)
+  return (IMG_HEIGHTS as readonly number[]).includes(height) ? (height as ImgHeight) : IMG_DEFAULT_HEIGHT
+}
+
+export function normalizeImgAlign(value: unknown): ImgAlign {
+  const align = String(value || '').trim().toLowerCase()
+  return align === 'center' || align === 'right' ? align : 'left'
+}
+
 export const StoryImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: IMG_DEFAULT_WIDTH,
+        parseHTML: (element) => normalizeImgWidth(element.getAttribute('data-width')),
+        renderHTML: (attributes) => ({
+          'data-width': normalizeImgWidth(attributes.width),
+        }),
+      },
+      height: {
+        default: IMG_DEFAULT_HEIGHT,
+        parseHTML: (element) => normalizeImgHeight(element.getAttribute('data-height')),
+        renderHTML: (attributes) => ({
+          'data-height': normalizeImgHeight(attributes.height),
+        }),
+      },
+      align: {
+        default: 'left' as ImgAlign,
+        parseHTML: (element) => normalizeImgAlign(element.getAttribute('data-align')),
+        renderHTML: (attributes) => ({
+          'data-align': normalizeImgAlign(attributes.align),
+        }),
+      },
+    }
+  },
   renderHTML({ HTMLAttributes }) {
-    const raw = String(HTMLAttributes.src || '')
-    return ['img', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { src: mediaUrl(raw) || raw })]
+    const { width, height, align, src, ...rest } = HTMLAttributes as Record<string, unknown>
+    const pctW = normalizeImgWidth(width ?? rest['data-width'])
+    const pctH = normalizeImgHeight(height ?? rest['data-height'])
+    const side = normalizeImgAlign(align ?? rest['data-align'])
+    const raw = String(src || '')
+    // Never emit HTML width=/height= (pixels); layout uses data-* percent + CSS.
+    delete rest.width
+    delete rest.height
+    delete rest.align
+    return [
+      'img',
+      mergeAttributes(this.options.HTMLAttributes, rest, {
+        src: mediaUrl(raw) || raw,
+        'data-width': pctW,
+        'data-height': pctH,
+        'data-align': side,
+      }),
+    ]
   },
 })
 

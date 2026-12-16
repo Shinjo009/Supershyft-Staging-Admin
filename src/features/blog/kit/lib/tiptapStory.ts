@@ -25,8 +25,11 @@ import {
   isCtaButton,
   isTaskList,
   listTag,
+  mediaAlign,
   mediaAlt,
+  mediaHeight,
   mediaSrc,
+  mediaWidth,
   packCell,
   packCtaStyle,
   safeHref,
@@ -255,7 +258,19 @@ function blockToNodes(block: StoryBlock): JSONContent[] {
       return [{ type: 'horizontalRule' }]
     case 'img': {
       const src = mediaSrc(block)
-      return src ? [{ type: 'image', attrs: { src, alt: mediaAlt(block) } }] : []
+      if (!src) return []
+      return [
+        {
+          type: 'image',
+          attrs: {
+            src,
+            alt: mediaAlt(block),
+            width: mediaWidth(block),
+            height: mediaHeight(block),
+            align: mediaAlign(block),
+          },
+        },
+      ]
     }
     case 'pre': {
       const code = blockText(block)
@@ -524,7 +539,22 @@ function nodeToBlocks(node: JSONContent): StoryBlock[] {
       return [{ tag: 'hr' }]
     case 'image': {
       const src = String(node.attrs?.src || '').trim()
-      return src ? [{ tag: 'img', attributes: { src, alt: String(node.attrs?.alt || '').slice(0, 300) } }] : []
+      if (!src) return []
+      const width = Number(node.attrs?.width)
+      const height = Number(node.attrs?.height)
+      const align = String(node.attrs?.align || '').trim().toLowerCase()
+      return [
+        {
+          tag: 'img',
+          attributes: {
+            src,
+            alt: String(node.attrs?.alt || '').slice(0, 300),
+            width: [25, 50, 75, 100].includes(width) ? width : 100,
+            height: [25, 50, 75, 100].includes(height) ? height : 100,
+            align: align === 'center' || align === 'right' ? align : 'left',
+          },
+        },
+      ]
     }
     case 'codeBlock': {
       const content = (node.content || []).map((child) => child.text || '').join('')

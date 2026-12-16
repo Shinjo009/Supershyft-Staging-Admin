@@ -5,6 +5,58 @@
     display: block;
   }
 
+  img[data-width="25"] {
+    width: 25%;
+  }
+
+  img[data-width="50"] {
+    width: 50%;
+  }
+
+  img[data-width="75"] {
+    width: 75%;
+  }
+
+  img[data-width="100"] {
+    width: 100%;
+  }
+
+  img[data-height="25"] {
+    aspect-ratio: 4 / 1;
+    object-fit: cover;
+  }
+
+  img[data-height="50"] {
+    aspect-ratio: 2 / 1;
+    object-fit: cover;
+  }
+
+  img[data-height="75"] {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  img[data-height="100"] {
+    aspect-ratio: auto;
+    object-fit: fill;
+    height: auto;
+  }
+
+  img[data-align="center"] {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  img[data-align="right"] {
+    margin-left: auto;
+    margin-right: 0;
+  }
+
+  img[data-align="left"] {
+    margin-left: 0;
+    margin-right: auto;
+  }
+
   p > img {
     display: inline-block;
   }

@@ -14,9 +14,12 @@ import {
   headingTag,
   isTaskList,
   listTag,
+  mediaAlign,
   mediaAlt,
+  mediaHeight,
   mediaSrc,
   mediaUrl,
+  mediaWidth,
   normalizeHex,
   paintFillStyle,
   safeHref,
@@ -225,8 +228,20 @@ export function BlockView({ block }: { block: StoryBlock }) {
   if (tag === "img") {
     const src = mediaUrl(mediaSrc(block));
     if (!src) return null;
+    const width = mediaWidth(block);
+    const height = mediaHeight(block);
+    const align = mediaAlign(block);
     return (
-      <figure className="blog-media">
+      <figure
+        className={`blog-media blog-media--w${width} blog-media--h${height} blog-media--${align}`}
+        style={{
+          ["--blog-img-width" as string]: `${width}%`,
+          ["--blog-img-height" as string]: String(height),
+        }}
+        data-width={width}
+        data-height={height}
+        data-align={align}
+      >
         <img src={src} alt={mediaAlt(block)} />
       </figure>
     );

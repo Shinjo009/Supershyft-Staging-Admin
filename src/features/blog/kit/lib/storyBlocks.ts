@@ -277,6 +277,12 @@ export type StoryAttributes = {
   } & CtaStyle
   src?: string
   alt?: string
+  /** Standalone img: display width as percent of the reading column (25 | 50 | 75 | 100). */
+  width?: number
+  /** Standalone img: display height as percent of image width (25 | 50 | 75 | 100 = natural). */
+  height?: number
+  /** Standalone img: horizontal placement when width < 100. */
+  align?: 'left' | 'center' | 'right'
   language?: string
   listType?: 'task'
   href?: string
@@ -411,6 +417,27 @@ export function mediaSrc(block: StoryBlock | null | undefined): string {
 
 export function mediaAlt(block: StoryBlock | null | undefined): string {
   return String(block?.attributes?.alt || '')
+}
+
+export const MEDIA_WIDTHS = [25, 50, 75, 100] as const
+export const MEDIA_HEIGHTS = [25, 50, 75, 100] as const
+export type MediaWidth = (typeof MEDIA_WIDTHS)[number]
+export type MediaHeight = (typeof MEDIA_HEIGHTS)[number]
+export type MediaAlign = 'left' | 'center' | 'right'
+
+export function mediaWidth(block: StoryBlock | null | undefined): MediaWidth {
+  const width = Number(block?.attributes?.width)
+  return (MEDIA_WIDTHS as readonly number[]).includes(width) ? (width as MediaWidth) : 100
+}
+
+export function mediaHeight(block: StoryBlock | null | undefined): MediaHeight {
+  const height = Number(block?.attributes?.height)
+  return (MEDIA_HEIGHTS as readonly number[]).includes(height) ? (height as MediaHeight) : 100
+}
+
+export function mediaAlign(block: StoryBlock | null | undefined): MediaAlign {
+  const align = String(block?.attributes?.align || '').trim().toLowerCase()
+  return align === 'center' || align === 'right' ? align : 'left'
 }
 
 export function codeLanguage(block: StoryBlock | null | undefined): string {
